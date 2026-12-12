@@ -32,9 +32,7 @@ let linkedMessage = null;
 const workspace = document.querySelector("#workspace");
 const opener = document.querySelector("#visit");
 const panel = document.querySelector("#inbox-panel");
-const openerTitle = opener.querySelector(".opener-title");
 const backToMessage = document.querySelector("#back-to-message");
-const inboxTitle = document.querySelector("#inbox-title");
 const persona = document.querySelector("#persona");
 const mail = document.querySelector("#mail");
 const railCount = document.querySelector("#rail-count");
@@ -129,10 +127,8 @@ function showDesk(open) {
   panel.hidden = !open;
   workspace.classList.toggle("is-open", open);
   opener.setAttribute("aria-expanded", String(open));
-  openerTitle.textContent = open ? "Close inbox" : "Open inbox";
   if (open) {
     drawInbox();
-    inboxTitle.focus({ preventScroll: true });
   } else {
     opener.focus({ preventScroll: true });
   }

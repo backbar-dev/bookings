@@ -24,7 +24,7 @@ h1, h2, h3 {
 a { color: var(--brand-link); text-underline-offset: .18em; }
 button, select { font: inherit; }
 button { cursor: pointer; }
-:focus-visible, #inbox-title:focus { outline: 3px solid var(--brand-focus); outline-offset: 3px; box-shadow: 0 0 0 3px var(--brand-focus-halo); }
+:focus-visible { outline: 3px solid var(--brand-focus); outline-offset: 3px; box-shadow: 0 0 0 3px var(--brand-focus-halo); }
 .masthead {
   min-height: 64px;
   padding: 14px clamp(16px, 4vw, 64px);
@@ -44,10 +44,11 @@ button { cursor: pointer; }
 }
 .wordmark img { width: 2rem; height: auto; flex-shrink: 0; }
 .exercise { color: var(--brand-on-band); font-size: .84rem; text-align: right; }
-.workspace { display: grid; grid-template-columns: 128px minmax(0, 1fr); min-height: calc(100vh - 64px); }
+.workspace { display: grid; grid-template-columns: 94px minmax(0, 1fr); min-height: calc(100vh - 64px); }
 .workspace.is-open { grid-template-columns: 344px minmax(0, 1fr); }
 .desk { min-width: 0; padding: 18px 12px; background: var(--glass); backdrop-filter: blur(14px); border-right: 1px solid var(--brand-rule); }
 .opener {
+  position: relative;
   display: grid;
   place-items: center;
   gap: 6px;
@@ -65,14 +66,14 @@ button { cursor: pointer; }
 .rail-count { background: var(--brand-highlight); border-radius: 99px; min-width: 22px; padding: 0 5px; text-align: center; font-size: .8rem; }
 .visit-name { display: none; }
 .chevron {
-  width: .55rem;
-  height: .55rem;
-  flex: 0 0 .55rem;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
+  position: absolute;
+  inset: auto 9px 11px auto;
+  font-size: .82rem;
+  line-height: 1;
+  opacity: .7;
+  transform: rotate(-90deg);
 }
-.is-open .chevron { transform: rotate(225deg); }
+.is-open .chevron { inset: auto 8px 5px auto; transform: rotate(90deg); }
 .is-open .opener { display: flex; gap: 10px; text-align: left; padding-inline: 12px; }
 .is-open .visit-name { display: block; margin-left: auto; color: var(--brand-primary); font-size: .9rem; font-weight: 500; }
 #inbox-panel { padding: 23px 6px 10px; }
@@ -131,16 +132,26 @@ nav button span { margin-inline: 3px; }
 .slot-card { background: var(--brand-surface); min-width: 0; border: 1px solid var(--brand-rule); border-radius: var(--surface-radius); padding: var(--brand-row-pad); box-shadow: 0 .5rem 2rem color-mix(in srgb, var(--brand-shadow) 8%, transparent); }
 .slot-card h3 { font-size: 1.13rem; margin-block: 2px 6px; }
 .slot-card ul { padding: 0; margin: 0; list-style: none; }
-.slot-card li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--brand-rule); font-size: .88rem; }
-.slot-card .slot-state { padding: 1px 6px; border-radius: 4px; background: var(--brand-success-tint); color: var(--brand-success-ink); font-weight: 700; font-size: .8rem; }
+.slot-card li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--brand-rule);
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+}
+.slot-card .slot-state { inline-size: 7em; text-align: center; white-space: nowrap; padding: 1px 6px; border-radius: 4px; background: var(--brand-success-tint); color: var(--brand-success-ink); font-weight: 700; font-size: .8rem; }
 .slot-card .occupied { background: var(--brand-primary-tint); color: var(--brand-primary-deep); }
-.slot-card li[data-state="Occupied"] { font-weight: 700; }
 @media (max-width: 760px) {
   .masthead { min-height: 51px; }
   .workspace, .workspace.is-open { display: block; }
   .desk { padding: 6px 16px; border-right: 0; border-bottom: 1px solid var(--brand-rule); }
   .opener, .is-open .opener { display: flex; gap: 8px; padding: 5px 10px; min-height: 44px; }
   .visit-name, .is-open .visit-name { display: inline; margin-left: auto; font-size: .85rem; font-weight: 550; }
+  .chevron { position: static; display: inline; font-size: 1.1rem; line-height: inherit; transform: none; }
+  .is-open .chevron { transform: rotate(180deg); }
   #inbox-panel { padding-top: 13px; }
   .aside-intro { margin-bottom: 10px; }
   .planner { padding: 14px 16px 24px; }
