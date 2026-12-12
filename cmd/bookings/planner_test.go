@@ -70,7 +70,7 @@ func TestDailyPlanner(t *testing.T) {
 			if strings.Contains(c.path, "hours=4") {
 				returnLink = `href="/?day=2099-01-01&amp;hours=4"`
 			}
-			if strings.Count(html, "<time datetime=") != 7 || strings.Count(html, "week-item week-item--muted") != 28 || !strings.Contains(html, returnLink) {
+			if strings.Count(html, `<h3 class="week-day">`) != 7 || strings.Count(html, "week-item week-item--muted") != 28 || !strings.Contains(html, returnLink) {
 				t.Error("missing weekly grid or return link")
 			}
 			continue
