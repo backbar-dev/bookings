@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-AU">
+<html lang="en-AU" data-brand-dark>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,12 +17,14 @@
   </header>
   <main class="evidence">
     <h1>Saved planner evidence</h1>
-    <section aria-labelledby="saved-data">
+    <section class="saved-slots" aria-labelledby="saved-data">
       <h2 id="saved-data">Training dinghy 001 on Sunday 13 December 2026</h2>
-      <p>The rows below come from the same saved data as the exercise.</p>
-      <table>
-        <thead><tr><th scope="col">Session (Melbourne time)</th><th scope="col">Availability</th></tr></thead>
-        <tbody id="daily-evidence"></tbody>
+      <p>These Melbourne session times come from the same saved data as the exercise.</p>
+      <table role="table">
+        <thead role="rowgroup">
+          <tr role="row"><th role="columnheader" scope="col">Session (Melbourne time)</th><th role="columnheader" scope="col">Availability</th></tr>
+        </thead>
+        <tbody id="daily-evidence" role="rowgroup"></tbody>
       </table>
       <p id="weekly-evidence"></p>
       <noscript><p>Turn on JavaScript to show the saved data.</p></noscript>

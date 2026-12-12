@@ -33,6 +33,8 @@ const workspace = document.querySelector("#workspace");
 const opener = document.querySelector("#visit");
 const panel = document.querySelector("#inbox-panel");
 const backToMessage = document.querySelector("#back-to-message");
+const linkedContext = document.querySelector("#linked-slot-context");
+const linkedDetails = document.querySelector("#linked-slot-details");
 const persona = document.querySelector("#persona");
 const mail = document.querySelector("#mail");
 const railCount = document.querySelector("#rail-count");
@@ -123,22 +125,21 @@ function updateUnreadCount(count) {
   inboxCount.textContent = count === 1 ? "1 new message" : "No new messages";
 }
 
-function showDesk(open) {
+function showDesk(open, restoreFocus = true) {
   panel.hidden = !open;
   workspace.classList.toggle("is-open", open);
   opener.setAttribute("aria-expanded", String(open));
   if (open) {
     drawInbox();
-  } else {
-    opener.focus({ preventScroll: true });
+  } else if (restoreFocus) {
+    opener.focus();
   }
 }
 
 opener.addEventListener("click", () => showDesk(panel.hidden));
 persona.addEventListener("change", () => {
   selected = messages[0];
-  linkedMessage = null;
-  backToMessage.hidden = true;
+  clearLinkedSlot();
   drawInbox();
 });
 document.addEventListener("keydown", (event) => {
@@ -157,6 +158,7 @@ const next = document.querySelector("#next");
 const weekButton = document.querySelector("#week");
 const backToDay = document.querySelector("#back-to-day");
 const dayControls = document.querySelector("#day-controls");
+const weekHeading = document.querySelector("#week-heading");
 const dayFormat = new Intl.DateTimeFormat("en-AU", {
   weekday: "long", month: "long", day: "numeric", timeZone: "Australia/Melbourne",
 });
@@ -165,13 +167,28 @@ function dateHeading(date) {
   return dayFormat.format(new Date(date + "T00:00:00Z"));
 }
 
+function clearLinkedSlot() {
+  linkedMessage = null;
+  backToMessage.hidden = true;
+  linkedContext.hidden = true;
+  linkedDetails.textContent = "";
+  const marked = slots.querySelector("[data-linked]");
+  marked?.removeAttribute("data-linked");
+  marked?.removeAttribute("tabindex");
+  marked?.removeAttribute("aria-label");
+}
+
 function showDailyControls(daily) {
+  weekHeading.hidden = daily;
   dayControls.hidden = !daily;
   backToDay.setAttribute("aria-pressed", String(daily));
   weekButton.setAttribute("aria-pressed", String(!daily));
 }
 
 function drawDay(date = days[dayIndex].date) {
+  if (linkedMessage && linkedMessage.plannerSlot.date !== date) clearLinkedSlot();
+  const linked = linkedMessage?.plannerSlot;
+  let linkedRow = null;
   dayIndex = days.findIndex((day) => day.date === date);
   const day = days[dayIndex];
   showDailyControls(true);
@@ -197,22 +214,30 @@ function drawDay(date = days[dayIndex].date) {
         element("span", range),
         element("span", slot.State, `slot-state ${slot.State.toLowerCase()}`),
       );
+      if (linked && resource.Name === linked.resource && slot.Start === linked.start &&
+          slot.End === linked.end && slot.State === "Occupied") {
+        row.dataset.linked = "";
+        linkedRow = row;
+      }
       list.append(row);
     }
     card.append(element("h3", resource.Name), list);
     return card;
   }));
+  return linkedRow;
 }
 
 function drawWeek() {
   showDailyControls(false);
   plannerDate.textContent = week.Heading;
+  const linked = linkedMessage?.plannerSlot;
   slots.className = "week-grid";
   slots.replaceChildren(...week.Days.map((day) => {
     const card = element("section", "", "slot-card week-card");
     const heading = element("h3");
     const dayButton = element("button", day.Label);
     dayButton.type = "button";
+    if (day.Date === days[dayIndex].date) dayButton.setAttribute("aria-current", "date");
     dayButton.addEventListener("click", () => {
       drawDay(day.Date);
       plannerDate.focus();
@@ -226,6 +251,7 @@ function drawWeek() {
         date: day.Date,
         resource: resource.Name,
       });
+      if (day.Date === linked?.date && resource.Name === linked.resource) summary.dataset.linked = "";
       summary.append(element("strong", resource.Name));
       if (resource.Ranges?.length) {
         for (const range of resource.Ranges) summary.append(element("span", range, "week-range"));
@@ -241,14 +267,20 @@ function drawWeek() {
 
 function showLinkedSlot(message) {
   const booking = message.plannerSlot;
-  drawDay(booking.date);
-  const target = Array.from(slots.querySelectorAll("[data-slot]")).find(({ dataset }) =>
-    dataset.resource === booking.resource && dataset.start === booking.start &&
-    dataset.end === booking.end && dataset.state === "Occupied"
-  );
-  if (!target) return;
-  showDesk(false);
   linkedMessage = message;
+  const target = drawDay(booking.date);
+  if (!target) {
+    clearLinkedSlot();
+    return;
+  }
+  showDesk(false, false);
+  linkedDetails.replaceChildren(
+    element("span", dateHeading(booking.date)),
+    element("span", booking.resource),
+    element("span", `${booking.start}–${booking.end}`, "linked-slot-time"),
+    element("span", "Occupied"),
+  );
+  linkedContext.hidden = false;
   backToMessage.hidden = false;
   target.tabIndex = -1;
   const { resource, start, end, state } = target.dataset;
@@ -272,8 +304,7 @@ backToDay.addEventListener("click", () => {
 });
 backToMessage.addEventListener("click", () => {
   selected = linkedMessage;
-  linkedMessage = null;
-  backToMessage.hidden = true;
+  clearLinkedSlot();
   showDesk(true);
   mail.querySelector(".message-action")?.focus();
 });
