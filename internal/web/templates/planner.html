@@ -6,18 +6,31 @@
 <form class="panel" method="get" action="/">
   <label for="day">Choose a day</label>
   <input type="date" id="day" name="day" value="{{.Date}}" required>
+  <label for="hours">Room duration</label>
+  <select id="hours" name="hours">
+    <option value="">Show all hours</option>
+    <option value="1"{{if eq .Hours 1}} selected{{end}}>1 hour</option>
+    <option value="2"{{if eq .Hours 2}} selected{{end}}>2 hours</option>
+    <option value="3"{{if eq .Hours 3}} selected{{end}}>3 hours</option>
+    <option value="4"{{if eq .Hours 4}} selected{{end}}>4 hours</option>
+  </select>
   <div class="actions">
     <button class="button button--primary" type="submit">Show availability</button>
-    <a href="/">Today</a>
+    <a href="/{{if .Hours}}?hours={{.Hours}}{{end}}">Today</a>
   </div>
 </form>
 {{if .Heading}}
 <h2>{{.Heading}}</h2>
-<nav class="actions" aria-label="Change day"><a href="/?day={{.Previous}}">Previous day</a> <a href="/?day={{.Next}}">Next day</a> <a href="/?day={{.Date}}&amp;view=week">Weekly planner</a></nav>
+<nav class="actions" aria-label="Change day"><a href="/?day={{.Previous}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Previous day</a> <a href="/?day={{.Next}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Next day</a> <a href="/?day={{.Date}}&amp;view=week{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Weekly planner</a></nav>
 <p>Members can book boats up to 14 days ahead and hold two upcoming boat sessions. Rooms are available for one to four hours.</p>
 {{range .Rows}}
 <section class="panel">
   <h3>{{.Name}}</h3>
+  {{if and .Room $.Data.Hours}}
+  <h4>Available times for {{$.Data.Hours}} hour{{if ne $.Data.Hours 1}}s{{end}}</h4>
+  {{if .Matches}}<ul class="room-times">{{range .Matches}}<li>{{.}}</li>{{end}}</ul>{{else}}<p>No times match this duration.</p>{{end}}
+  <h4>Hourly schedule</h4>
+  {{end}}
   <ul class="planner-slots">
   {{range .Slots}}<li><span>{{.Start}}–{{.End}}</span> {{if eq .State "Occupied"}}<strong>Occupied</strong>{{else}}{{.State}}{{end}}</li>{{end}}
   </ul>

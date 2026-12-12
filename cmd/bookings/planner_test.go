@@ -37,6 +37,13 @@ func TestDailyPlanner(t *testing.T) {
 		want       string
 	}{
 		{"", "/?view=week", 401, "Sign-in"},
+		{"trial-a", "/?day=2099-01-01&hours=4", 200, "12:00–16:00"},
+		{"trial-b", "/?day=2099-01-01&hours=4&view=week", 200, "14:00–18:00"},
+		{"trial-a", "/?day=2020-01-01&hours=2", 200, "No times match this duration."},
+		{"trial-a", "/?hours=0", 422, "Choose a room duration"},
+		{"trial-a", "/?hours=5", 422, "Choose a room duration"},
+		{"trial-a", "/?hours=2&hours=3", 422, "Choose a room duration"},
+		{"trial-a", "/?hours=1.5&view=week", 422, "Choose a room duration"},
 		{"trial-a", "/?day=2027-01-01&view=week", 200, "28 December 2026 – 3 January 2027"},
 		{"", "/", 401, "Sign-in"}, {"trial-a", "/?day=2026-04-05", 200, "Sunday 5 April 2026"}, {"trial-b", "/?day=2026-10-04", 200, "Sunday 4 October 2026"}, {"trial-a", "/?day=2026-02-29", 422, "valid calendar date"},
 	} {
@@ -53,7 +60,11 @@ func TestDailyPlanner(t *testing.T) {
 			t.Errorf("%s: got %d, wanted %d containing %s", c.path, w.Code, c.status, c.want)
 		}
 		if c.status == 200 && strings.Contains(c.path, "view=week") {
-			if strings.Count(html, "<time datetime=") != 7 || strings.Count(html, "week-item week-item--muted") != 28 || !strings.Contains(html, `href="/?day=2027-01-01"`) {
+			returnLink := `href="/?day=2027-01-01"`
+			if strings.Contains(c.path, "hours=4") {
+				returnLink = `href="/?day=2099-01-01&amp;hours=4"`
+			}
+			if strings.Count(html, "<time datetime=") != 7 || strings.Count(html, "week-item week-item--muted") != 28 || !strings.Contains(html, returnLink) {
 				t.Error("missing weekly grid or return link")
 			}
 			continue

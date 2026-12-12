@@ -25,11 +25,11 @@ func TestWeeklyAvailability(t *testing.T) {
 	} {
 		day := parse(c.selected)
 		now := day.AddDate(0, 0, -7)
-		v := weekFor(day, now)
+		v := weekFor(day, now, 0)
 		if len(v.Days) != 7 || v.Date != c.selected || v.Days[0].Date != c.monday || v.Days[6].Date != c.sunday || v.Next != c.next {
 			t.Fatalf("wrong week %s", v.Heading)
 		}
-		if next := weekFor(parse(v.Next), now); next.Previous != c.selected || next.Days[0].Date != parse(c.sunday).AddDate(0, 0, 1).Format(time.DateOnly) {
+		if next := weekFor(parse(v.Next), now, 0); next.Previous != c.selected || next.Days[0].Date != parse(c.sunday).AddDate(0, 0, 1).Format(time.DateOnly) {
 			t.Fatal(next.Heading)
 		}
 		for _, d := range v.Days {
@@ -54,7 +54,7 @@ func TestWeeklyBoatLimit(t *testing.T) {
 		now := time.Date(2026, month, 25, 23, 30, 0, 0, zone)
 		day := now.AddDate(0, 0, 14)
 		day = time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone)
-		v := weekFor(day, now.UTC())
+		v := weekFor(day, now.UTC(), 0)
 		for _, d := range v.Days {
 			boat := d.Resources[1]
 			if d.Date <= day.Format(time.DateOnly) {

@@ -9,10 +9,13 @@ import (
 
 type daySlot struct{ Start, End, State string }
 type dailyRow struct {
-	Name  string
-	Slots []daySlot
+	Name    string
+	Room    bool
+	Matches []string
+	Slots   []daySlot
 }
 type dayPage struct {
+	Hours                                int
 	Date, Heading, Previous, Next, Error string
 	Rows                                 []dailyRow
 }
@@ -29,12 +32,27 @@ func (s *Server) planner(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, 422, "planner.html", "Daily planner", dayPage{Error: "Choose a valid calendar date."})
 		return
 	}
+	var hours int
+	if raw := r.URL.Query()["hours"]; len(raw) > 0 {
+		if len(raw) != 1 || (raw[0] != "" && (len(raw[0]) != 1 || raw[0] < "1" || raw[0] > "4")) {
+			s.render(w, r, 422, "planner.html", "Daily planner", dayPage{Date: date, Error: "Choose a room duration between one and four hours."})
+			return
+		}
+		if raw[0] != "" {
+			hours = int(raw[0][0] - '0')
+		}
+	}
 	if r.URL.Query().Get("view") == "week" {
-		s.render(w, r, 200, "week.html", "Weekly planner", weekFor(day, now))
+		s.render(w, r, 200, "week.html", "Weekly planner", weekFor(day, now, hours))
 		return
 	}
-	v := dayPage{Date: date, Heading: day.Format("Monday 2 January 2006"), Previous: day.AddDate(0, 0, -1).Format(time.DateOnly), Next: day.AddDate(0, 0, 1).Format(time.DateOnly)}
+	v := dayPage{Hours: hours, Date: date, Heading: day.Format("Monday 2 January 2006"), Previous: day.AddDate(0, 0, -1).Format(time.DateOnly), Next: day.AddDate(0, 0, 1).Format(time.DateOnly)}
 	v.Rows = availability(day, now)
+	for i, row := range v.Rows {
+		if hours > 0 && row.Room {
+			v.Rows[i].Matches = roomTimes(row.Slots, hours)
+		}
+	}
 	s.render(w, r, 200, "planner.html", "Daily planner", v)
 }
 
@@ -45,7 +63,7 @@ func availability(day, now time.Time) []dailyRow {
 	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, zone)
 	var rows []dailyRow
 	for _, resource := range planner.Resources {
-		row := dailyRow{Name: resource.Name}
+		row := dailyRow{Name: resource.Name, Room: !resource.Boat}
 		busy := resource.SyntheticBusy(day)
 		for _, slot := range resource.Slots(day) {
 			state := "Available"
@@ -78,13 +96,14 @@ type weekDay struct {
 	Resources   []freeHours
 }
 type weekPage struct {
+	Hours                         int
 	Heading, Previous, Next, Date string
 	Days                          []weekDay
 }
 
-func weekFor(day, now time.Time) weekPage {
+func weekFor(day, now time.Time, hours int) weekPage {
 	monday := day.AddDate(0, 0, -(int(day.Weekday())+6)%7)
-	v := weekPage{
+	v := weekPage{Hours: hours,
 		Heading:  monday.Format("2 January 2006") + " – " + monday.AddDate(0, 0, 6).Format("2 January 2006"),
 		Date:     day.Format(time.DateOnly),
 		Previous: day.AddDate(0, 0, -7).Format(time.DateOnly),
@@ -94,7 +113,11 @@ func weekFor(day, now time.Time) weekPage {
 		d := monday.AddDate(0, 0, i)
 		summary := weekDay{Date: d.Format(time.DateOnly), Label: d.Format("Mon 2 Jan")}
 		for _, row := range availability(d, now) {
-			summary.Resources = append(summary.Resources, summarise(row))
+			if row.Room && hours > 0 {
+				summary.Resources = append(summary.Resources, freeHours{Name: row.Name, Ranges: roomTimes(row.Slots, hours), Status: "No matching times"})
+			} else {
+				summary.Resources = append(summary.Resources, summarise(row))
+			}
 		}
 		v.Days = append(v.Days, summary)
 	}
@@ -123,4 +146,24 @@ func summarise(row dailyRow) freeHours {
 		result.Ranges = append(result.Ranges, start+"–"+end)
 	}
 	return result
+}
+
+// Each room slot spans one hour. Keep overlapping starts within each free run.
+func roomTimes(slots []daySlot, hours int) []string {
+	var matches []string
+	run := 0
+	for i, slot := range slots {
+		if slot.State != "Available" {
+			run = 0
+			continue
+		}
+		if i > 0 && slots[i-1].End != slot.Start {
+			run = 0
+		}
+		run++
+		if run >= hours {
+			matches = append(matches, slots[i+1-hours].Start+"–"+slot.End)
+		}
+	}
+	return matches
 }

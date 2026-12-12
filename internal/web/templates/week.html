@@ -4,16 +4,17 @@
 {{with .Data}}
 <h2>{{.Heading}}</h2>
 <nav class="actions" aria-label="Change week">
-  <a href="/?day={{.Previous}}&amp;view=week">Previous week</a>
-  <a href="/?day={{.Next}}&amp;view=week">Next week</a>
-  <a href="/?day={{.Date}}">Daily planner</a>
+  <a href="/?day={{.Previous}}&amp;view=week{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Previous week</a>
+  <a href="/?day={{.Next}}&amp;view=week{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Next week</a>
+  <a href="/?day={{.Date}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Daily planner</a>
 </nav>
+{{if .Hours}}<p>Room times show each available start for {{.Hours}} hour{{if ne .Hours 1}}s{{end}}. Choose a day to change the duration.</p>{{end}}
 <p>Choose a day to see every slot. Members can book boats up to 14 days ahead and rooms for one to four hours at a time.</p>
 <div class="week-wrap">
   <div class="week planner-week">
   {{range .Days}}
     <section>
-      <h3 class="week-day"><a href="/?day={{.Date}}"><time datetime="{{.Date}}">{{.Label}}</time></a></h3>
+      <h3 class="week-day"><a href="/?day={{.Date}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}"><time datetime="{{.Date}}">{{.Label}}</time></a></h3>
       {{range .Resources}}
       <div class="week-item week-item--muted">
         <strong>{{.Name}}</strong>
