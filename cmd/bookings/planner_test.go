@@ -36,6 +36,8 @@ func TestDailyPlanner(t *testing.T) {
 		status     int
 		want       string
 	}{
+		{"", "/?view=week", 401, "Sign-in"},
+		{"trial-a", "/?day=2027-01-01&view=week", 200, "28 December 2026 – 3 January 2027"},
 		{"", "/", 401, "Sign-in"}, {"trial-a", "/?day=2026-04-05", 200, "Sunday 5 April 2026"}, {"trial-b", "/?day=2026-10-04", 200, "Sunday 4 October 2026"}, {"trial-a", "/?day=2026-02-29", 422, "valid calendar date"},
 	} {
 		req := httptest.NewRequest("GET", c.path, nil)
@@ -49,6 +51,12 @@ func TestDailyPlanner(t *testing.T) {
 		html := w.Body.String()
 		if w.Code != c.status || !strings.Contains(html, c.want) {
 			t.Errorf("%s: got %d, wanted %d containing %s", c.path, w.Code, c.status, c.want)
+		}
+		if c.status == 200 && strings.Contains(c.path, "view=week") {
+			if strings.Count(html, "<time datetime=") != 7 || strings.Count(html, "week-item week-item--muted") != 28 || !strings.Contains(html, `href="/?day=2027-01-01"`) {
+				t.Error("missing weekly grid or return link")
+			}
+			continue
 		}
 		if c.status == 200 {
 			for _, part := range []string{"08:00–12:30", "13:00–17:30", "21:00–22:00", "Clubroom", "Occupied", "synthetic"} {

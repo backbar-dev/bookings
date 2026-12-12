@@ -13,7 +13,7 @@
 </form>
 {{if .Heading}}
 <h2>{{.Heading}}</h2>
-<nav class="actions" aria-label="Change day"><a href="/?day={{.Previous}}">Previous day</a> <a href="/?day={{.Next}}">Next day</a></nav>
+<nav class="actions" aria-label="Change day"><a href="/?day={{.Previous}}">Previous day</a> <a href="/?day={{.Next}}">Next day</a> <a href="/?day={{.Date}}&amp;view=week">Weekly planner</a></nav>
 <p>Members can book boats up to 14 days ahead and hold two upcoming boat sessions. Rooms are available for one to four hours.</p>
 {{range .Rows}}
 <section class="panel">

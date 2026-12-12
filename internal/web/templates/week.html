@@ -1,0 +1,28 @@
+{{define "content"}}
+<h1>Weekly planner</h1>
+<p class="lede">These are the free hours in Melbourne time. This trial uses synthetic availability only. You cannot save a booking.</p>
+{{with .Data}}
+<h2>{{.Heading}}</h2>
+<nav class="actions" aria-label="Change week">
+  <a href="/?day={{.Previous}}&amp;view=week">Previous week</a>
+  <a href="/?day={{.Next}}&amp;view=week">Next week</a>
+  <a href="/?day={{.Date}}">Daily planner</a>
+</nav>
+<p>Choose a day to see every slot. Members can book boats up to 14 days ahead and rooms for one to four hours at a time.</p>
+<div class="week-wrap">
+  <div class="week planner-week">
+  {{range .Days}}
+    <section>
+      <h3 class="week-day"><a href="/?day={{.Date}}"><time datetime="{{.Date}}">{{.Label}}</time></a></h3>
+      {{range .Resources}}
+      <div class="week-item week-item--muted">
+        <strong>{{.Name}}</strong>
+        {{range .Ranges}}<span>{{.}}</span>{{else}}<span>{{.Status}}</span>{{end}}
+      </div>
+      {{end}}
+    </section>
+  {{end}}
+  </div>
+</div>
+{{end}}
+{{end}}
