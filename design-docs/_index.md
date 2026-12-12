@@ -21,7 +21,7 @@ folder, so keep secrets, personal information and internal identifiers out.
 
 ## Decisions
 
-These decisions cover the private local Bookings command. The separate starter command retains its existing example routes.
+These historical decisions describe the withdrawn local planner. The command now stops before startup. The following scenarios apply only to isolated tests. The separate starter command retains its existing example routes.
 
 1. Only signed-in users can see the daily planner. The local identity screen is the kit's development stand-in.
 2. Network access alone opens no planner.

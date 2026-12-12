@@ -71,7 +71,7 @@ func availability(day, now time.Time) []dailyRow {
 	var rows []dailyRow
 	for _, resource := range planner.Resources {
 		row := dailyRow{Name: resource.Name, Room: !resource.Boat}
-		busy := resource.SyntheticBusy(day)
+		busy := syntheticBusy(resource, day)
 		for _, slot := range resource.Slots(day) {
 			state := "Available"
 			if slot.Start.Before(now) {
@@ -199,4 +199,19 @@ func roomTimes(slots []daySlot, hours int) []string {
 		}
 	}
 	return matches
+}
+
+func init() { testPlanner = (*Server).planner }
+
+func syntheticBusy(r planner.Resource, day time.Time) []planner.Window {
+	slots := r.Slots(day)
+	switch r.Name {
+	case "Training dinghy 001":
+		return []planner.Window{slots[day.YearDay()%2]}
+	case "Clubroom":
+		return []planner.Window{{Start: slots[2].Start, End: slots[3].End}, slots[10]}
+	case "Training room":
+		return []planner.Window{slots[5]}
+	}
+	return nil
 }

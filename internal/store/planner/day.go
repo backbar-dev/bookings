@@ -47,17 +47,3 @@ func (r Resource) Slots(day time.Time) []Window {
 	}
 	return slots
 }
-
-// SyntheticBusy repeats a fictional timetable. No member data is read.
-func (r Resource) SyntheticBusy(day time.Time) []Window {
-	slots := r.Slots(day)
-	switch r.Name {
-	case "Training dinghy 001":
-		return []Window{slots[day.YearDay()%2]}
-	case "Clubroom":
-		return []Window{{slots[2].Start, slots[3].End}, slots[10]}
-	case "Training room":
-		return []Window{slots[5]}
-	}
-	return nil
-}
