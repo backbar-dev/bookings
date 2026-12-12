@@ -33,7 +33,8 @@ func TestSessions(t *testing.T) {
 				t.Errorf("session %+v", c)
 			}
 		}
-		occupied := room.SyntheticBusy(day)[0]
+		roomSlots := room.Slots(day)
+		occupied := Window{roomSlots[2].Start, roomSlots[3].End}
 		for i, s := range room.Slots(day) {
 			if s.Overlaps(occupied) != (i == 2 || i == 3) {
 				t.Fatal(s)

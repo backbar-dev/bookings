@@ -5,6 +5,7 @@ package web
 
 import (
 	"embed"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -120,9 +121,15 @@ type Site struct {
 	Material, Navigation, Texture, States, Units, Masthead string
 }
 
+// Only a test binary supplies this handler.
+var testPlanner func(*Server, http.ResponseWriter, *http.Request)
+
 // New builds the server. Store may be nil when only the route list is
 // needed (make generate), since no handler runs then.
 func New(d Deps) (*Server, error) {
+	if d.Site.Planner && testPlanner == nil {
+		return nil, errors.New("Bookings is unavailable without an availability provider")
+	}
 	staticFS, _ := fs.Sub(embedded, "static")
 	static, err := assets.New(staticFS, "/static/")
 	if err != nil {
@@ -179,7 +186,7 @@ func (s *Server) Routes() *router.Router {
 	rt.Handle("GET /static/", access.Public("stylesheets, scripts and fonts"), s.static.Handler())
 	rt.Handle("GET /brand/", access.Public("logo and icons"), s.brand.Handler())
 	if s.site.Planner {
-		rt.HandleFunc("GET /{$}", access.Role("user"), s.planner)
+		rt.HandleFunc("GET /{$}", access.Role("user"), func(w http.ResponseWriter, r *http.Request) { testPlanner(s, w, r) })
 		return rt
 	}
 	rt.HandleFunc("GET /{$}", access.Public("the landing page"), s.home)

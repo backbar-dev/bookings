@@ -114,4 +114,5 @@ image-access:
 
 .PHONY: bookings
 bookings:
-	GATEWAY_SENDS_TEAM=true GATEWAY_ASSERTION=enforce GATEWAY_SIGNING_KEYS_FILE=testdata/dev-signing-keys.pub go run -tags dev ./cmd/bookings
+	@echo "Bookings is unavailable. No booking service has been configured." >&2
+	@exit 1
