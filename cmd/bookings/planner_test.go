@@ -1,0 +1,64 @@
+//go:build kittest
+
+package main
+
+import (
+	"github.com/uppertoe/vps-app-kit/testkit"
+	"github.com/uppertoe/vps-app-template/internal/config"
+	"github.com/uppertoe/vps-app-template/internal/store/planner"
+	"github.com/uppertoe/vps-app-template/internal/web"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestDailyPlanner(t *testing.T) {
+	signer := testkit.SignedIdentity(t, "bookings")
+	// The trial manifest is in internal/store/planner, outside the signer’s parent search.
+	t.Setenv("GATEWAY_SENDS_TEAM", "true")
+	st, err := planner.Open(t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	zone, err := time.LoadLocation("Australia/Melbourne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := web.New(web.Deps{Config: config.Config{PublicURL: "https://bookings.example.invalid", Zone: zone}, Site: web.Site{Name: "bookings", Planner: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := srv.Handler()
+	for _, c := range []struct {
+		team, path string
+		status     int
+		want       string
+	}{
+		{"", "/", 401, "Sign-in"}, {"trial-a", "/?day=2026-04-05", 200, "Sunday 5 April 2026"}, {"trial-b", "/?day=2026-10-04", 200, "Sunday 4 October 2026"}, {"trial-a", "/?day=2026-02-29", 422, "valid calendar date"},
+	} {
+		req := httptest.NewRequest("GET", c.path, nil)
+		if c.team != "" {
+			id := testkit.Identity{Email: "jamie@demo.example.invalid", Team: c.team, Roles: []string{"user"}}
+			id.Sign(req)
+			signer.Sign(req)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		html := w.Body.String()
+		if w.Code != c.status || !strings.Contains(html, c.want) {
+			t.Errorf("%s: got %d, wanted %d containing %s", c.path, w.Code, c.status, c.want)
+		}
+		if c.status == 200 {
+			for _, part := range []string{"08:00–12:30", "13:00–17:30", "21:00–22:00", "Clubroom", "Occupied", "synthetic"} {
+				if !strings.Contains(html, part) {
+					t.Errorf("missing %s", part)
+				}
+			}
+			if strings.Contains(html, "/notes") || strings.Contains(html, "owner_email") {
+				t.Error("unexpected private fields or notes")
+			}
+		}
+	}
+}

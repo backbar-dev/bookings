@@ -1,0 +1,16 @@
+name: bookings
+title: South Bay Bookings
+subdomain: bookings
+data_class: personal
+roles:
+  - name: admin
+    label: Administrator
+teams:
+  label: Workspace
+  storage: files
+records:
+  - table: reservations
+    label: Reservations
+    owner: owner_email
+    read: managed:admin
+    change: managed:admin

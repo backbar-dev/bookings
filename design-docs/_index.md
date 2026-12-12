@@ -21,16 +21,15 @@ folder, so keep secrets, personal information and internal identifiers out.
 
 ## Decisions
 
-Replace each line with the author's answer to the decision of the same number
-in `docs/DECISIONS.md`. This section is the app's decisions log.
+These decisions cover the private local Bookings command. The separate starter command retains its existing example routes.
 
-1. Who may open each page:
-2. Whether the organisation's network opens any page without sign-in:
-3. Who holds each of the app's roles:
-4. Who may read and change each kind of record:
-5. The data class:
-6. What leaves the server:
-7. Which pages, if any, a break-glass card opens:
+1. Only signed-in users can see the daily planner. The local identity screen is the kit's development stand-in.
+2. Network access alone opens no planner.
+3. The gateway assigns user and administrator roles. The trial uses synthetic identities.
+4. The planner reads only synthetic availability. The team schema limits reservation details to their owner and same-team administrator. No route currently reads or writes those records.
+5. provisional: HARD: personal, because the private schema includes a synthetic member address.
+6. provisional: HARD: nothing leaves this local trial. Mail and noticeboard integration remain deferred.
+7. No break-glass card opens the planner.
 
 ## Connections
 

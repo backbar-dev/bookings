@@ -111,3 +111,7 @@ standalone:
 # A private image needs the server signed in first (docs/DEPLOYING.md).
 image-access:
 	scripts/image-access.sh
+
+.PHONY: bookings
+bookings:
+	GATEWAY_SENDS_TEAM=true GATEWAY_ASSERTION=enforce GATEWAY_SIGNING_KEYS_FILE=testdata/dev-signing-keys.pub go run -tags dev ./cmd/bookings

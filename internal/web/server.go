@@ -75,6 +75,7 @@ type Server struct {
 
 // Site is what every page shows about the app.
 type Site struct {
+	Planner bool
 	// Name is app.yaml's name, which the gateway signs each identity for.
 	Name             string
 	Title            string
@@ -158,6 +159,10 @@ func (s *Server) Routes() *router.Router {
 
 	rt.Handle("GET /static/", access.Public("stylesheets, scripts and fonts"), s.static.Handler())
 	rt.Handle("GET /brand/", access.Public("logo and icons"), s.brand.Handler())
+	if s.site.Planner {
+		rt.HandleFunc("GET /{$}", access.Role("user"), s.planner)
+		return rt
+	}
 	rt.HandleFunc("GET /{$}", access.Public("the landing page"), s.home)
 	rt.HandleFunc("GET /privacy", access.Public("the privacy policy"), s.privacy)
 

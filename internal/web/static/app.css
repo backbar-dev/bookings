@@ -902,3 +902,22 @@ h2:hover > .copy-link, h3:hover > .copy-link, .copy-link:focus-visible { opacity
   .button--primary:hover { transform: none; }
   .sticker:hover { transform: rotate(8deg); }
 }
+
+.planner-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+}
+.planner-slots span { display: block; font-variant-numeric: tabular-nums; }
+.planner-slots strong { text-decoration: underline; }
+
+.planner-header .masthead-name { flex-shrink: 1; min-width: 0; overflow-wrap: anywhere; }
+.planner-header .masthead-name img, .planner-header .masthead-nav { flex-shrink: 0; }
+.planner-header .menu-who-name { overflow-wrap: anywhere; }
+.panel:has(.planner-slots) + .panel { margin-top: var(--space-4); }
+@media (max-width: 640px) {
+  .planner-header { gap: var(--space-2); }
+  .planner-header .masthead-name { font-size: 1rem; gap: var(--space-2); }
+}
