@@ -68,11 +68,13 @@ type view struct {
 	Path  string
 	Title string
 	Data  any
+
+	PlannerBuiltURL string
 }
 
 func (s *Server) newView(r *http.Request, title string, data any) view {
 	id, ok := gateway.From(r.Context())
-	return view{Site: s.site, Identity: id, SignedIn: ok, Nonce: secure.Nonce(r.Context()), Path: r.URL.Path, Title: title, Data: data}
+	return view{Site: s.site, PlannerBuiltURL: s.plannerBuiltURL, Identity: id, SignedIn: ok, Nonce: secure.Nonce(r.Context()), Path: r.URL.Path, Title: title, Data: data}
 }
 
 // render writes a whole page through layout.html.

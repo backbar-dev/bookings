@@ -59,7 +59,7 @@
 </main>
 <footer class="footer">
   <p>{{.Site.Organisation}}. For help, you can contact <a href="mailto:{{.Site.ContactEmail}}">{{.Site.ContactEmail}}</a>.</p>
-  {{if .Site.Planner}}<p>Use synthetic identities only. This trial saves no bookings.</p>{{else}}<p><a href="/privacy">Privacy</a></p>{{end}}
+  {{if .Site.Planner}}<p>Use synthetic identities only. This trial saves no bookings.</p>{{with .PlannerBuiltURL}}<p><a href="{{.}}">How this was built</a></p>{{end}}{{else}}<p><a href="/privacy">Privacy</a></p>{{end}}
 </footer>
 </body>
 </html>{{end}}

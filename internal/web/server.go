@@ -13,6 +13,7 @@ import (
 
 	"github.com/uppertoe/vps-app-kit/access"
 	"github.com/uppertoe/vps-app-kit/assets"
+	"github.com/uppertoe/vps-app-kit/frame"
 	"github.com/uppertoe/vps-app-kit/gateway"
 	"github.com/uppertoe/vps-app-kit/jobs"
 	"github.com/uppertoe/vps-app-kit/mail"
@@ -50,6 +51,8 @@ type Deps struct {
 	// kind's handler in New, before the app starts (see docs/RECIPES.md).
 	Jobs *jobs.Queue
 	Site Site
+	// PlannerBuiltURL optionally links the synthetic planner to its build journal.
+	PlannerBuiltURL string
 }
 
 // Server holds what the handlers share.
@@ -71,6 +74,8 @@ type Server struct {
 	// in it and read in it (see "Dates, times and time zones" in
 	// docs/RECIPES.md).
 	zone *time.Location
+
+	plannerBuiltURL string
 }
 
 // Site is what every page shows about the app.
@@ -138,6 +143,13 @@ func New(d Deps) (*Server, error) {
 	}
 	s := &Server{cfg: d.Config, store: d.Store, log: d.Log, http: d.HTTP, mail: d.Mail, members: d.Members,
 		static: static, brand: brandSet, site: d.Site, zone: d.Config.Zone}
+	if d.Site.Planner {
+		footer, err := frame.New("", d.Config.PublicURL, d.Site.Name, d.PlannerBuiltURL)
+		if err != nil {
+			return nil, err
+		}
+		s.plannerBuiltURL = footer.BuiltURL()
+	}
 	if s.zone == nil {
 		s.zone = time.UTC
 	}

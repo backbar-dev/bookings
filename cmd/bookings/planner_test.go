@@ -87,3 +87,65 @@ func TestDailyPlanner(t *testing.T) {
 		}
 	}
 }
+
+func TestPlannerBuildJournal(t *testing.T) {
+	signer := testkit.SignedIdentity(t, "bookings")
+	const destination = "https://journal.example.invalid/bookings?format=html&source=demo"
+	const link = `<p><a href="https://journal.example.invalid/bookings?format=html&amp;source=demo">How this was built</a></p>`
+	for _, builtURL := range []string{"", destination} {
+		for _, path := range []string{"/", "/?view=week"} {
+			name := "unset"
+			if builtURL != "" {
+				name = "configured"
+			}
+			t.Run(name+path, func(t *testing.T) {
+				srv, err := web.New(web.Deps{
+					Config:          config.Config{PublicURL: "http://127.0.0.1:8186"},
+					Site:            web.Site{Name: "bookings", Planner: true},
+					PlannerBuiltURL: builtURL,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				req := httptest.NewRequest("GET", path, nil)
+				testkit.Identity{Email: "jamie@demo.example.invalid", Roles: []string{"user"}}.Sign(req)
+				signer.Sign(req)
+				w := httptest.NewRecorder()
+				srv.Handler().ServeHTTP(w, req)
+				if w.Code != 200 {
+					t.Fatalf("status = %d, want 200", w.Code)
+				}
+				_, footer, found := strings.Cut(w.Body.String(), `<footer class="footer">`)
+				footer, _, closed := strings.Cut(footer, "</footer>")
+				if !found || !closed || !strings.Contains(footer, "This trial saves no bookings.") {
+					t.Fatal("missing synthetic planner footer")
+				}
+				if builtURL == "" {
+					if strings.Contains(footer, "How this was built") {
+						t.Fatal("unexpected link without a configured destination")
+					}
+				} else if strings.Count(footer, link) != 1 {
+					t.Fatal("expected one build journal link in the footer")
+				}
+				if !strings.Contains(w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+					t.Fatal("expected framing to remain disabled")
+				}
+			})
+		}
+	}
+}
+
+func TestPlannerBuildJournalInvalidConfiguration(t *testing.T) {
+	for _, url := range []string{"/journal", "http://journal.example.invalid/", "https://user@journal.example.invalid/"} {
+		t.Run(url, func(t *testing.T) {
+			_, err := web.New(web.Deps{
+				Config:          config.Config{PublicURL: "http://127.0.0.1:8186"},
+				Site:            web.Site{Name: "bookings", Planner: true},
+				PlannerBuiltURL: url,
+			})
+			if err == nil || !strings.Contains(err.Error(), "BUILT_URL") {
+				t.Fatalf("expected BUILT_URL configuration error, got %v", err)
+			}
+		})
+	}
+}
