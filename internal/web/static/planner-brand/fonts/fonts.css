@@ -1,0 +1,15 @@
+/* The two Harbour Glass faces, from the Label font manifest. */
+@font-face {
+  font-family: "Public Sans";
+  src: url("PublicSans-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("SourceSerif4-Variable.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}

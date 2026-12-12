@@ -144,6 +144,13 @@ func New(d Deps) (*Server, error) {
 	s := &Server{cfg: d.Config, store: d.Store, log: d.Log, http: d.HTTP, mail: d.Mail, members: d.Members,
 		static: static, brand: brandSet, site: d.Site, zone: d.Config.Zone}
 	if d.Site.Planner {
+		s.site.Native = true
+		s.site.Material = "glass"
+		s.site.Navigation = "sidebar"
+		s.site.Texture = "none"
+		s.site.States = "symbols"
+		s.site.Units = "plain"
+		s.site.Masthead = "band"
 		footer, err := frame.New("", d.Config.PublicURL, d.Site.Name, d.PlannerBuiltURL)
 		if err != nil {
 			return nil, err
