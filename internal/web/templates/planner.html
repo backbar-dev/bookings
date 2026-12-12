@@ -1,5 +1,6 @@
 {{define "content"}}
 {{template "plannerHeading" .}}
+{{template "plannerOverview" .}}
 {{with .Data}}
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
 <form class="panel planner-filter" method="get" action="/">
@@ -16,8 +17,9 @@
   </div>
 </form>
 {{if .Heading}}
-<h2>{{.Heading}}</h2>
-<nav class="actions" aria-label="Change day"><a href="/?day={{.Previous}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Previous day</a> <a href="/?day={{.Next}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Next day</a> <a href="/?day={{.Date}}&amp;view=week{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Weekly planner</a></nav>
+<section id="planner-schedule" aria-labelledby="schedule-title">
+<h2 id="schedule-title">{{.Heading}}</h2>
+<nav class="actions" aria-label="Change day"><a href="/?day={{.Previous}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Previous day</a> <a href="/?day={{.Next}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Next day</a></nav>
 <p>Members can book boats up to 14 days ahead and hold two upcoming boat sessions. Rooms are available for one to four hours.</p>
 <div class="planner-resources">
 {{range .Rows}}
@@ -34,6 +36,8 @@
 </section>
 {{end}}
 </div>
+<p class="planner-return"><a href="#planner-views">Back to planner views</a></p>
+</section>
 {{end}}
 {{end}}
 {{end}}

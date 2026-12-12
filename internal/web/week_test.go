@@ -70,3 +70,23 @@ func TestWeeklyBoatLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestWeekOccupiedTimesUseSelectedDay(t *testing.T) {
+	zone, err := time.LoadLocation("Australia/Melbourne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, time.December, 12, 7, 0, 0, 0, zone)
+	sunday := now.AddDate(0, 0, 1)
+	want := []occupiedRow{
+		{Name: "Training dinghy 001", Ranges: []string{"13:00–17:30"}},
+		{Name: "Clubroom", Ranges: []string{"10:00–12:00", "18:00–19:00"}},
+		{Name: "Training room", Ranges: []string{"13:00–14:00"}},
+	}
+	for _, hours := range []int{0, 3} {
+		week := weekFor(sunday, now, hours)
+		if week.DayHeading != "Sunday 13 December 2026" || !reflect.DeepEqual(week.Occupied, want) {
+			t.Fatalf("week coverage at duration %d = %s, %+v, want Sunday and %+v", hours, week.DayHeading, week.Occupied, want)
+		}
+	}
+}

@@ -1,0 +1,29 @@
+{{define "plannerOverview"}}
+{{if .Data.Heading}}
+{{$week := eq .Title "Weekly planner"}}
+{{with .Data}}
+<nav id="planner-views" class="actions planner-views" aria-label="Planner view" tabindex="-1">
+  <a href="/?day={{.Date}}{{if .Hours}}&amp;hours={{.Hours}}{{end}}"{{if not $week}} aria-current="page"{{end}}>Day</a>
+  <a href="/?day={{.Date}}&amp;view=week{{if .Hours}}&amp;hours={{.Hours}}{{end}}"{{if $week}} aria-current="page"{{end}}>Week</a>
+</nav>
+<section class="panel planner-occupancy" aria-labelledby="occupied-title">
+  <header>
+    <h2 id="occupied-title">Occupied times</h2>
+    <p><time datetime="{{.Date}}">{{if $week}}{{.DayHeading}}{{else}}{{.Heading}}{{end}}</time></p>
+  </header>
+  {{if .Occupied}}
+  <dl>
+    {{range .Occupied}}
+    <div>
+      <dt>{{.Name}}</dt>
+      <dd>{{range $i, $range := .Ranges}}{{if $i}}, {{end}}{{$range}}{{end}}</dd>
+    </div>
+    {{end}}
+  </dl>
+  {{else}}
+  <p>No occupied times are shown for this day.</p>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+{{end}}
