@@ -27,14 +27,18 @@ const messages = [
 const people = { alex: "Alex Morgan", jamie: "Jamie Chen" };
 const unread = new Set(["dinghy-booking"]);
 let selected = messages[0];
+let linkedMessage = null;
 
 const workspace = document.querySelector("#workspace");
 const opener = document.querySelector("#visit");
 const panel = document.querySelector("#inbox-panel");
+const openerTitle = opener.querySelector(".opener-title");
+const backToMessage = document.querySelector("#back-to-message");
 const inboxTitle = document.querySelector("#inbox-title");
 const persona = document.querySelector("#persona");
 const mail = document.querySelector("#mail");
 const railCount = document.querySelector("#rail-count");
+const inboxCount = document.querySelector("#inbox-count");
 const visitName = document.querySelector("#visit-name");
 
 function element(tag, text, className) {
@@ -59,15 +63,16 @@ function drawMessage(card, message) {
   if (message.plannerSlot) {
     const view = element("button", "View in planner", "message-action");
     view.type = "button";
-    view.addEventListener("click", () => showLinkedSlot(message.plannerSlot));
-    card.append(view);
+    view.addEventListener("click", () => showLinkedSlot(message));
+    const note = element("p", "The planner shows the matching occupied time without booking names.", "message-note");
+    card.append(view, note);
   }
 }
 
 function drawInbox() {
   const isAlex = persona.value === "alex";
   visitName.textContent = people[persona.value];
-  railCount.textContent = isAlex ? String(unread.size) : "0";
+  updateUnreadCount(isAlex ? unread.size : 0);
   if (!isAlex) {
     mail.replaceChildren(element("p", "Jamie’s inbox is empty.", "empty"));
     return;
@@ -101,7 +106,7 @@ function drawInbox() {
 
   function updateSelection() {
     const count = unread.size;
-    railCount.textContent = String(count);
+    updateUnreadCount(count);
     const summary = count === 1 ? "1 new message" : "No new messages";
     if (status.textContent !== summary) status.textContent = summary;
     for (const { message, button, marker } of controls) {
@@ -115,12 +120,17 @@ function drawInbox() {
   updateSelection();
 }
 
+function updateUnreadCount(count) {
+  railCount.textContent = String(count);
+  inboxCount.textContent = count === 1 ? "1 new message" : "No new messages";
+}
+
 function showDesk(open) {
   panel.hidden = !open;
   workspace.classList.toggle("is-open", open);
   opener.setAttribute("aria-expanded", String(open));
+  openerTitle.textContent = open ? "Close inbox" : "Open inbox";
   if (open) {
-    selected = messages[0];
     drawInbox();
     inboxTitle.focus({ preventScroll: true });
   } else {
@@ -131,6 +141,8 @@ function showDesk(open) {
 opener.addEventListener("click", () => showDesk(panel.hidden));
 persona.addEventListener("change", () => {
   selected = messages[0];
+  linkedMessage = null;
+  backToMessage.hidden = true;
   drawInbox();
 });
 document.addEventListener("keydown", (event) => {
@@ -148,6 +160,7 @@ const previous = document.querySelector("#previous");
 const next = document.querySelector("#next");
 const weekButton = document.querySelector("#week");
 const backToDay = document.querySelector("#back-to-day");
+const dayControls = document.querySelector("#day-controls");
 const dayFormat = new Intl.DateTimeFormat("en-AU", {
   weekday: "long", month: "long", day: "numeric", timeZone: "Australia/Melbourne",
 });
@@ -157,8 +170,9 @@ function dateHeading(date) {
 }
 
 function showDailyControls(daily) {
-  previous.hidden = next.hidden = weekButton.hidden = !daily;
-  backToDay.hidden = daily;
+  dayControls.hidden = !daily;
+  backToDay.setAttribute("aria-pressed", String(daily));
+  weekButton.setAttribute("aria-pressed", String(!daily));
 }
 
 function drawDay(date = days[dayIndex].date) {
@@ -226,10 +240,11 @@ function drawWeek() {
     }
     return card;
   }));
-  backToDay.focus();
+  weekButton.focus();
 }
 
-function showLinkedSlot(booking) {
+function showLinkedSlot(message) {
+  const booking = message.plannerSlot;
   drawDay(booking.date);
   const target = Array.from(slots.querySelectorAll("[data-slot]")).find(({ dataset }) =>
     dataset.resource === booking.resource && dataset.start === booking.start &&
@@ -237,6 +252,8 @@ function showLinkedSlot(booking) {
   );
   if (!target) return;
   showDesk(false);
+  linkedMessage = message;
+  backToMessage.hidden = false;
   target.tabIndex = -1;
   const { resource, start, end, state } = target.dataset;
   target.setAttribute("aria-label", `${resource}, ${dateHeading(booking.date)}, ${start}–${end}, ${state}`);
@@ -255,6 +272,13 @@ next.addEventListener("click", () => {
 weekButton.addEventListener("click", drawWeek);
 backToDay.addEventListener("click", () => {
   drawDay();
-  weekButton.focus();
+  backToDay.focus();
+});
+backToMessage.addEventListener("click", () => {
+  selected = linkedMessage;
+  linkedMessage = null;
+  backToMessage.hidden = true;
+  showDesk(true);
+  mail.querySelector(".message-action")?.focus();
 });
 drawDay();
