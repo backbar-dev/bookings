@@ -2,7 +2,7 @@ name: Planner development
 
 on:
   push:
-    branches: [development/availability]
+    branches: [development/availability, development/companion-preview]
 
 permissions:
   contents: read
