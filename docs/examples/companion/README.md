@@ -7,7 +7,7 @@ Download the branch and open `docs/examples/companion/index.html` in a browser. 
 3. Open **Week**. Only the morning session is free for that dinghy on Sunday. Choose **Day** to return to Sunday.
 4. Choose **Back to inbox message**. The message is now read. Choose Jamie under **Fictional persona** to see the empty example. Press Escape to close the inbox. Reload the page to start again.
 
-The planner shows 7–13 December 2026, as at 07:00 on Saturday 12 December in Melbourne. The sample message points to a matching occupied interval. The planner data contains no record of who booked it. The persona control switches between examples on this page and provides no sign-in or visitor separation. Open **Under the bonnet** above the planner slots to see what the sample shows and open the saved planner evidence and see how to check it.
+The planner shows 7–13 December 2026, as at 07:00 on Saturday 12 December in Melbourne. The sample message points to a matching occupied interval. The planner data contains no record of who booked it. The persona control switches between examples on this page and provides no sign-in or visitor separation. Open **Under the bonnet** below the planner slots to inspect the saved times and learn how to check them.
 
 ## Check the example
 
