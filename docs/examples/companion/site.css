@@ -115,6 +115,11 @@ h1 { font-size: clamp(1.55rem, 4vw, 3.2rem); margin: 8px 0 13px; }
 nav { display: flex; flex-wrap: wrap; gap: 8px; }
 nav button { min-height: 44px; padding: 4px 10px; border: 1px solid var(--edge); border-radius: 7px; background: white; color: var(--deep); font-weight: 650; }
 nav button span { margin-inline: 3px; }
+.bonnet { margin-top: 18px; border: 1px solid var(--rule); border-radius: 12px; background: white; }
+.bonnet summary { min-height: 44px; padding: 10px 14px; color: var(--deep); font-weight: 700; cursor: pointer; }
+.bonnet-content { padding: 8px 14px; }
+.bonnet-content p { max-width: 64ch; margin-bottom: 10px; }
+.bonnet-content a { display: flex; align-items: center; min-height: 44px; width: fit-content; color: var(--deep); text-underline-offset: .15em; }
 .slot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 236px), 1fr)); gap: 12px; margin-top: 18px; }
 .slot-card { background: white; min-width: 0; border: 1px solid var(--rule); border-radius: 12px; padding: 15px; box-shadow: 0 2px 8px #18202b08; }
 .slot-card h3 { font-size: 1.13rem; margin-block: 2px 6px; }
@@ -167,3 +172,10 @@ nav button:disabled { cursor: default; color: var(--muted); border-color: var(--
 .week-summary { display: grid; padding: 8px 0; border-top: 1px solid var(--rule); font-size: .88rem; }
 .week-status { color: var(--muted); }
 .week-range { font-variant-numeric: tabular-nums; }
+
+.evidence { max-width: 48rem; margin: 0 auto; padding: clamp(16px, 4vw, 32px); }
+.evidence section { margin-top: 2rem; }
+.evidence h2, .evidence p { margin-bottom: .75rem; }
+.evidence table { border-collapse: collapse; margin-bottom: .75rem; }
+.evidence th, .evidence td { overflow-wrap: anywhere; border-bottom: 1px solid var(--rule); padding: .5rem; text-align: left; }
+.evidence code { overflow-wrap: anywhere; }
