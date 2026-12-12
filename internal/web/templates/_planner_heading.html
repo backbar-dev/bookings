@@ -1,0 +1,17 @@
+{{define "plannerHeading"}}
+<div class="planner-hero">
+  <div>
+    <h1>{{.Title}}</h1>
+    <p class="lede">{{if eq .Title "Weekly planner"}}These are the free hours in Melbourne time. This trial uses synthetic availability only. You cannot save a booking.{{else}}South Bay Sailing Club uses Melbourne time. This trial shows synthetic availability only. You cannot save a booking.{{end}}</p>
+  </div>
+    <svg viewBox="0 0 400 120" aria-hidden="true" preserveAspectRatio="xMidYMax meet">
+      <path fill="var(--brand-accent-1-tint)" d="M0 90 Q30 6 147 35 T310 18 Q383 0 400 90Z"/>
+      <circle cx="289" cy="43" r="22" fill="var(--brand-highlight)"/>
+      <path fill="var(--brand-accent-1)" d="M0 90 Q63 42 115 72 T228 82 Q275 55 332 68 L400 50V95H0Z"/>
+      <path fill="var(--brand-primary)" d="M0 85 Q48 65 97 89 L162 91 400 82V107Q290 125 0 103Z"/>
+      <path fill="var(--brand-surface)" d="M109 87 173 11V87Z M180 31 209 87H180Z M112 93H215L200 101H125Z"/>
+      <path d="M173 8V88H108ZM180 30V88H211Z" fill="none" stroke="var(--brand-ink)" stroke-width="2"/>
+      <path d="M29 97H89M244 92H314M275 99H359M138 107H194" stroke="var(--brand-on-primary)" stroke-width="2"/>
+    </svg>
+</div>
+{{end}}

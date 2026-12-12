@@ -1,12 +1,15 @@
 {{define "content"}}
-<h1>Daily planner</h1>
-<p class="lede">South Bay Sailing Club uses Melbourne time. This trial shows synthetic availability only. You cannot save a booking.</p>
+{{template "plannerHeading" .}}
 {{with .Data}}
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
-<form class="panel" method="get" action="/">
-  <label for="day">Choose a day</label>
-  <input type="date" id="day" name="day" value="{{.Date}}" required>
-  {{template "roomDuration" .}}
+<form class="panel planner-filter" method="get" action="/">
+  <div class="planner-controls">
+    <div>
+      <label for="day">Choose a day</label>
+      <input type="date" id="day" name="day" value="{{.Date}}" required>
+    </div>
+    <div>{{template "roomDuration" .}}</div>
+  </div>
   <div class="actions">
     <button class="button button--primary" type="submit">Show availability</button>
     <a href="/{{if .Hours}}?hours={{.Hours}}{{end}}">Today</a>
@@ -16,6 +19,7 @@
 <h2>{{.Heading}}</h2>
 <nav class="actions" aria-label="Change day"><a href="/?day={{.Previous}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Previous day</a> <a href="/?day={{.Next}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Next day</a> <a href="/?day={{.Date}}&amp;view=week{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Weekly planner</a></nav>
 <p>Members can book boats up to 14 days ahead and hold two upcoming boat sessions. Rooms are available for one to four hours.</p>
+<div class="planner-resources">
 {{range .Rows}}
 <section class="panel">
   <h3>{{.Name}}</h3>
@@ -29,6 +33,7 @@
   </ul>
 </section>
 {{end}}
+</div>
 {{end}}
 {{end}}
 {{end}}

@@ -1,9 +1,8 @@
 {{define "content"}}
-<h1>Weekly planner</h1>
-<p class="lede">These are the free hours in Melbourne time. This trial uses synthetic availability only. You cannot save a booking.</p>
+{{template "plannerHeading" .}}
 {{with .Data}}
 <h2>{{.Heading}}</h2>
-<form class="panel" method="get" action="/">
+<form class="panel planner-filter" method="get" action="/">
   <input type="hidden" name="day" value="{{.Date}}">
   <input type="hidden" name="view" value="week">
   {{template "roomDuration" .}}
