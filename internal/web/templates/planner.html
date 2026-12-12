@@ -6,14 +6,7 @@
 <form class="panel" method="get" action="/">
   <label for="day">Choose a day</label>
   <input type="date" id="day" name="day" value="{{.Date}}" required>
-  <label for="hours">Room duration</label>
-  <select id="hours" name="hours">
-    <option value="">Show all hours</option>
-    <option value="1"{{if eq .Hours 1}} selected{{end}}>1 hour</option>
-    <option value="2"{{if eq .Hours 2}} selected{{end}}>2 hours</option>
-    <option value="3"{{if eq .Hours 3}} selected{{end}}>3 hours</option>
-    <option value="4"{{if eq .Hours 4}} selected{{end}}>4 hours</option>
-  </select>
+  {{template "roomDuration" .}}
   <div class="actions">
     <button class="button button--primary" type="submit">Show availability</button>
     <a href="/{{if .Hours}}?hours={{.Hours}}{{end}}">Today</a>

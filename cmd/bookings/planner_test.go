@@ -59,7 +59,13 @@ func TestDailyPlanner(t *testing.T) {
 		if w.Code != c.status || !strings.Contains(html, c.want) {
 			t.Errorf("%s: got %d, wanted %d containing %s", c.path, w.Code, c.status, c.want)
 		}
+		if c.status == 200 && strings.Count(html, `id="hours"`) != 1 {
+			t.Error("missing room duration control")
+		}
 		if c.status == 200 && strings.Contains(c.path, "view=week") {
+			if !strings.Contains(html, `name="view" value="week"`) {
+				t.Error("duration form loses weekly view")
+			}
 			returnLink := `href="/?day=2027-01-01"`
 			if strings.Contains(c.path, "hours=4") {
 				returnLink = `href="/?day=2099-01-01&amp;hours=4"`

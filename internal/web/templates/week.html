@@ -3,12 +3,20 @@
 <p class="lede">These are the free hours in Melbourne time. This trial uses synthetic availability only. You cannot save a booking.</p>
 {{with .Data}}
 <h2>{{.Heading}}</h2>
+<form class="panel" method="get" action="/">
+  <input type="hidden" name="day" value="{{.Date}}">
+  <input type="hidden" name="view" value="week">
+  {{template "roomDuration" .}}
+  <div class="actions">
+    <button class="button button--primary" type="submit">Show availability</button>
+  </div>
+</form>
 <nav class="actions" aria-label="Change week">
   <a href="/?day={{.Previous}}&amp;view=week{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Previous week</a>
   <a href="/?day={{.Next}}&amp;view=week{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Next week</a>
   <a href="/?day={{.Date}}{{if $.Data.Hours}}&amp;hours={{$.Data.Hours}}{{end}}">Daily planner</a>
 </nav>
-{{if .Hours}}<p>Room times show each available start for {{.Hours}} hour{{if ne .Hours 1}}s{{end}}. Choose a day to change the duration.</p>{{end}}
+{{if .Hours}}<p>Room times show each available start for {{.Hours}} hour{{if ne .Hours 1}}s{{end}}.</p>{{end}}
 <p>Choose a day to see every slot. Members can book boats up to 14 days ahead and rooms for one to four hours at a time.</p>
 <div class="week-wrap">
   <div class="week planner-week">

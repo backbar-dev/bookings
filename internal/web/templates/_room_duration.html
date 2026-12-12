@@ -1,0 +1,10 @@
+{{define "roomDuration"}}
+  <label for="hours">Room duration</label>
+  <select id="hours" name="hours">
+    <option value="">Show all hours</option>
+    <option value="1"{{if eq .Hours 1}} selected{{end}}>1 hour</option>
+    <option value="2"{{if eq .Hours 2}} selected{{end}}>2 hours</option>
+    <option value="3"{{if eq .Hours 3}} selected{{end}}>3 hours</option>
+    <option value="4"{{if eq .Hours 4}} selected{{end}}>4 hours</option>
+  </select>
+{{end}}
