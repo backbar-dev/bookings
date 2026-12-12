@@ -31,6 +31,10 @@ go test -tags kittest -short ./internal/store/planner ./internal/web ./cmd/booki
 
 The tests cover the Melbourne clock changes, room and boat hours, the 14-day boat horizon and concurrent requests within one team database. Independent team databases can still accept the same interval. Shared booking, cancellation and recovery need a consistent decision across teams before we can enable writes. The two-upcoming-boat limit is displayed only.
 
+## Try the inbox and planner together
+
+Open the [offline companion example](docs/examples/companion/README.md) to follow a fictional booking message to its occupied slot and back through the week. It runs locally from files and sends nothing.
+
 ## Source and scope
 
 This trial builds on [Gas at 437c52b](https://github.com/uppertoe/vps-app-template/tree/437c52b1230d17cc33f3615782d907e6dea7fee9) and Circuit v0.30.1. The [planner design note](design-docs/bookings.md) describes the separate development command. The default server, image and deployment examples still belong to the starter. Do not deploy them as Bookings.

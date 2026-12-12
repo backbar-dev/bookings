@@ -1,0 +1,260 @@
+"use strict";
+
+const bookingSlot = {
+  date: "2026-12-13",
+  resource: "Training dinghy 001",
+  start: "13:00",
+  end: "17:30",
+};
+const messages = [
+  {
+    id: "laser-inspection",
+    sender: "Club office",
+    subject: "Your request about Laser 4",
+    time: "12 December, 11.08 am",
+    body: "Your request about Laser 4 is waiting for inspection.",
+  },
+  {
+    id: "dinghy-booking",
+    sender: "Bookings",
+    subject: `Your booking of ${bookingSlot.resource}`,
+    time: "12 December, 10.42 am",
+    body: `${bookingSlot.resource} is reserved for Sunday 13 December, ${bookingSlot.start}–${bookingSlot.end}. Check in at the boat shed before your session.\n\nSouth Bay Sailing Club`,
+    plannerSlot: bookingSlot,
+  },
+];
+
+const people = { alex: "Alex Morgan", jamie: "Jamie Chen" };
+const unread = new Set(["dinghy-booking"]);
+let selected = messages[0];
+
+const workspace = document.querySelector("#workspace");
+const opener = document.querySelector("#visit");
+const panel = document.querySelector("#inbox-panel");
+const inboxTitle = document.querySelector("#inbox-title");
+const persona = document.querySelector("#persona");
+const mail = document.querySelector("#mail");
+const railCount = document.querySelector("#rail-count");
+const visitName = document.querySelector("#visit-name");
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function drawMessage(card, message) {
+  const fields = element("dl");
+  for (const [label, value] of [
+    ["From", message.sender],
+    ["To", people.alex],
+    ["Received", message.time],
+  ]) {
+    fields.append(element("dt", label), element("dd", value));
+  }
+  const body = element("p", message.body, "message-body");
+  body.setAttribute("data-message-body", "");
+  card.replaceChildren(element("h3", message.subject), fields, body);
+  if (message.plannerSlot) {
+    const view = element("button", "View in planner", "message-action");
+    view.type = "button";
+    view.addEventListener("click", () => showLinkedSlot(message.plannerSlot));
+    card.append(view);
+  }
+}
+
+function drawInbox() {
+  const isAlex = persona.value === "alex";
+  visitName.textContent = people[persona.value];
+  railCount.textContent = isAlex ? String(unread.size) : "0";
+  if (!isAlex) {
+    mail.replaceChildren(element("p", "Jamie’s inbox is empty.", "empty"));
+    return;
+  }
+
+  const status = element("p", "", "mail-status");
+  status.setAttribute("role", "status");
+  const rows = element("ul", "", "mail-list");
+  rows.setAttribute("aria-label", "Messages");
+  const card = element("article", "", "message");
+
+  const controls = messages.map((message) => {
+    const row = element("li");
+    row.dataset.messageId = message.id;
+    const button = element("button", "", "mail-row");
+    button.type = "button";
+    const title = element("span", message.subject, "mail-subject");
+    const byline = element("span", "", "mail-byline");
+    const marker = element("span", "New", "new-marker");
+    byline.append(element("span", message.sender), marker);
+    button.append(title, byline);
+    row.append(button);
+    rows.append(row);
+    button.addEventListener("click", () => {
+      selected = message;
+      unread.delete(message.id);
+      updateSelection();
+    });
+    return { message, button, marker };
+  });
+
+  function updateSelection() {
+    const count = unread.size;
+    railCount.textContent = String(count);
+    const summary = count === 1 ? "1 new message" : "No new messages";
+    if (status.textContent !== summary) status.textContent = summary;
+    for (const { message, button, marker } of controls) {
+      marker.hidden = !unread.has(message.id);
+      button.setAttribute("aria-pressed", String(message === selected));
+    }
+    drawMessage(card, selected);
+  }
+
+  mail.replaceChildren(status, rows, card);
+  updateSelection();
+}
+
+function showDesk(open) {
+  panel.hidden = !open;
+  workspace.classList.toggle("is-open", open);
+  opener.setAttribute("aria-expanded", String(open));
+  if (open) {
+    selected = messages[0];
+    drawInbox();
+    inboxTitle.focus({ preventScroll: true });
+  } else {
+    opener.focus({ preventScroll: true });
+  }
+}
+
+opener.addEventListener("click", () => showDesk(panel.hidden));
+persona.addEventListener("change", () => {
+  selected = messages[0];
+  drawInbox();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !panel.hidden && !event.defaultPrevented) {
+    event.preventDefault();
+    showDesk(false);
+  }
+});
+
+const { days, week } = window.plannerFixture;
+let dayIndex = days.findIndex((day) => day.date === week.Date);
+const plannerDate = document.querySelector("#planner-date");
+const slots = document.querySelector("#slots");
+const previous = document.querySelector("#previous");
+const next = document.querySelector("#next");
+const weekButton = document.querySelector("#week");
+const backToDay = document.querySelector("#back-to-day");
+const dayFormat = new Intl.DateTimeFormat("en-AU", {
+  weekday: "long", month: "long", day: "numeric", timeZone: "Australia/Melbourne",
+});
+
+function dateHeading(date) {
+  return dayFormat.format(new Date(date + "T00:00:00Z"));
+}
+
+function showDailyControls(daily) {
+  previous.hidden = next.hidden = weekButton.hidden = !daily;
+  backToDay.hidden = daily;
+}
+
+function drawDay(date = days[dayIndex].date) {
+  dayIndex = days.findIndex((day) => day.date === date);
+  const day = days[dayIndex];
+  showDailyControls(true);
+  previous.disabled = dayIndex === 0;
+  next.disabled = dayIndex === days.length - 1;
+  plannerDate.textContent = dateHeading(day.date);
+  slots.className = "slot-grid";
+  slots.replaceChildren(...day.rows.map((resource) => {
+    const card = element("section", "", "slot-card");
+    const list = element("ul");
+    for (const slot of resource.Slots) {
+      const range = `${slot.Start}–${slot.End}`;
+      const row = element("li");
+      Object.assign(row.dataset, {
+        slot: "",
+        date: day.date,
+        resource: resource.Name,
+        start: slot.Start,
+        end: slot.End,
+        state: slot.State,
+      });
+      row.append(
+        element("span", range),
+        element("span", slot.State, `slot-state ${slot.State.toLowerCase()}`),
+      );
+      list.append(row);
+    }
+    card.append(element("h3", resource.Name), list);
+    return card;
+  }));
+}
+
+function drawWeek() {
+  showDailyControls(false);
+  plannerDate.textContent = week.Heading;
+  slots.className = "week-grid";
+  slots.replaceChildren(...week.Days.map((day) => {
+    const card = element("section", "", "slot-card week-card");
+    const heading = element("h3");
+    const dayButton = element("button", day.Label);
+    dayButton.type = "button";
+    dayButton.addEventListener("click", () => {
+      drawDay(day.Date);
+      plannerDate.focus();
+    });
+    heading.append(dayButton);
+    card.append(heading);
+    for (const resource of day.Resources) {
+      const summary = element("div", "", "week-summary");
+      Object.assign(summary.dataset, {
+        weekSummary: "",
+        date: day.Date,
+        resource: resource.Name,
+      });
+      summary.append(element("strong", resource.Name));
+      if (resource.Ranges?.length) {
+        for (const range of resource.Ranges) summary.append(element("span", range, "week-range"));
+      } else {
+        summary.append(element("span", resource.Status, "week-status"));
+      }
+      card.append(summary);
+    }
+    return card;
+  }));
+  backToDay.focus();
+}
+
+function showLinkedSlot(booking) {
+  drawDay(booking.date);
+  const target = Array.from(slots.querySelectorAll("[data-slot]")).find(({ dataset }) =>
+    dataset.resource === booking.resource && dataset.start === booking.start &&
+    dataset.end === booking.end && dataset.state === "Occupied"
+  );
+  if (!target) return;
+  showDesk(false);
+  target.tabIndex = -1;
+  const { resource, start, end, state } = target.dataset;
+  target.setAttribute("aria-label", `${resource}, ${dateHeading(booking.date)}, ${start}–${end}, ${state}`);
+  target.focus();
+}
+
+plannerDate.tabIndex = -1;
+previous.addEventListener("click", () => {
+  drawDay(days[dayIndex - 1].date);
+  if (previous.disabled) plannerDate.focus();
+});
+next.addEventListener("click", () => {
+  drawDay(days[dayIndex + 1].date);
+  if (next.disabled) plannerDate.focus();
+});
+weekButton.addEventListener("click", drawWeek);
+backToDay.addEventListener("click", () => {
+  drawDay();
+  weekButton.focus();
+});
+drawDay();

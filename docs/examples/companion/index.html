@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>Bookings planner · South Bay Sailing Club</title>
+  <link rel="stylesheet" href="site.css">
+  <script defer src="fixture.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <span class="wordmark">South Bay Sailing Club</span>
+    <span class="exercise">Offline exercise</span>
+  </header>
+  <div class="workspace" id="workspace">
+    <aside class="desk" aria-label="Front desk">
+      <button type="button" class="opener" id="visit" aria-label="Your visit inbox" aria-expanded="false" aria-controls="inbox-panel">
+        <span class="envelope" aria-hidden="true"></span>
+        <span class="opener-title">Inbox</span>
+        <span id="visit-name" class="visit-name">Alex Morgan</span>
+        <span id="rail-count" class="rail-count">1</span>
+        <span class="chevron" aria-hidden="true">⌄</span>
+      </button>
+      <section id="inbox-panel" aria-labelledby="inbox-title" hidden>
+        <p class="eyebrow">Front desk</p>
+        <h2 id="inbox-title" tabindex="-1">Visit inbox</h2>
+        <p class="aside-intro">Preloaded messages for fictional visitors.</p>
+        <label for="persona">Fictional persona</label>
+        <select id="persona">
+          <option value="alex">Alex Morgan</option>
+          <option value="jamie">Jamie Chen</option>
+        </select>
+        <div id="mail"></div>
+      </section>
+    </aside>
+    <main>
+      <div class="planner">
+        <div class="planner-hero">
+          <p class="eyebrow">Bookings</p>
+          <h1>Bookings planner</h1>
+          <p>Sample availability for 7–13 December 2026, as at 07:00 on Saturday 12 December (Melbourne time). The inbox contains preloaded fictional messages. This exercise sends no bookings or mail.</p>
+        </div>
+        <section class="schedule" aria-labelledby="planner-date">
+          <div class="schedule-header">
+            <div>
+              <p class="eyebrow">Availability</p>
+              <h2 id="planner-date" aria-live="polite">Saturday 12 December</h2>
+            </div>
+            <nav aria-label="Planner views">
+              <button type="button" id="previous"><span aria-hidden="true">←</span> Previous day</button>
+              <button type="button" id="next">Next day <span aria-hidden="true">→</span></button>
+              <button type="button" id="week">Week</button>
+              <button type="button" id="back-to-day" hidden>Back to day</button>
+            </nav>
+          </div>
+          <div id="slots" class="slot-grid"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
