@@ -31,7 +31,10 @@
   <h4>Hourly schedule</h4>
   {{end}}
   <ul class="planner-slots">
-  {{range .Slots}}<li><span>{{.Start}}–{{.End}}</span> {{if eq .State "Occupied"}}<strong>Occupied</strong>{{else}}{{.State}}{{end}}</li>{{end}}
+  {{range .Slots}}<li>
+    <span class="planner-slot-time">{{.Start}}–{{.End}}</span>
+    <span class="planner-slot-state{{if eq .State "Occupied"}} is-occupied{{end}}">{{.State}}</span>
+  </li>{{end}}
   </ul>
 </section>
 {{end}}
