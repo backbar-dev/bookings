@@ -5,19 +5,21 @@ import subprocess
 import sys
 
 # Review this list and the public statement together when the service changes.
-FILES = {"README.md", "LICENSE", ".github/check_distribution.py",
+FILES = {"AGENTS.md", "README.md", "LICENSE", ".github/check_distribution.py",
          ".github/workflows/distribution.yml"}
+AGENTS = "43879df79e4cf8921a75318af97e33800d136f106309dc75abcc421723f14610"
 LICENCE = "516476e10e2fd8dea141c3f84fa4ecbe47567c51a56cbe3d90461f129b35b03d"
 STATEMENT = (
     b"# South Bay Bookings\n\n"
     b"Bookings is under development. There is no working booking service or release. "
     b"The timetable and inbox examples have been withdrawn.\n"
+    b'\nRead the [Backbar engineering handbook](https://github.com/backbar-dev/engineering) for the shared workflow. With [Induction](https://github.com/backbar-dev/cli) installed, run `backbar guide app` and `backbar guide engineering`.\n'
 )
 
 
 def check(modes, readme, licence):
     if set(modes) != FILES:
-        return "Only the README, licence and distribution check belong on this branch."
+        return "Only the guides, licence and distribution check belong on this branch."
     if set(modes.values()) != {"100644"}:
         return "All distribution files must be ordinary non-executable files."
     if readme != STATEMENT:
@@ -60,6 +62,8 @@ def main():
         if entry:
             metadata, path = entry.split(b"\t", 1)
             modes[path.decode()] = metadata.split()[0].decode()
+    if hashlib.sha256(git("show", head + ":AGENTS.md")).hexdigest() != AGENTS:
+        sys.exit("Unexpected developer guide contents.")
     error = check(modes, git("show", head + ":README.md"),
                   hashlib.sha256(git("show", head + ":LICENSE")).hexdigest())
     if error:
