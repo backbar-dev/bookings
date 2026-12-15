@@ -144,7 +144,14 @@ def main():
     env = dict(os.environ, GITHUB_WEBHOOK_SECRET="x" * 40)
     run(["gofmt", "-w", "."], app)
     run(["go", "vet", "./..."], app, env)
-    run(["go", "test", "-tags", "kittest", "./..."], app, env)
+    # The planner has a separate manifest and store. Test it in the original
+    # tree, before the recipe app registers its unrelated drafts table.
+    planner = "^TestDailyPlanner$"
+    result = run(["go", "test", "-tags", "kittest", "-count=1", "-v",
+                  "-run", planner, "./internal/web"], ROOT, env)
+    if "--- PASS: TestDailyPlanner " not in result:
+        sys.exit("TestDailyPlanner did not pass against the planner manifest")
+    run(["go", "test", "-tags", "kittest", "-skip", planner, "./..."], app, env)
     routes = run(["go", "run", "./cmd/server", "-routes"], app, env)
     run(["go", "run", "./cmd/server", "-caddy"], app, env)
     records = run(["go", "run", "./cmd/server", "-records"], app, env)

@@ -98,14 +98,14 @@ type freeHours struct {
 	Ranges []string
 	Status string
 }
-type weekDay struct {
+type plannerWeekDay struct {
 	Date, Label string
 	Resources   []freeHours
 }
 type weekPage struct {
 	Hours                         int
 	Heading, Previous, Next, Date string
-	Days                          []weekDay
+	Days                          []plannerWeekDay
 	DayHeading                    string        `json:"-"`
 	Occupied                      []occupiedRow `json:"-"`
 }
@@ -121,7 +121,7 @@ func weekFor(day, now time.Time, hours int) weekPage {
 	}
 	for i := 0; i < 7; i++ {
 		d := monday.AddDate(0, 0, i)
-		summary := weekDay{Date: d.Format(time.DateOnly), Label: d.Format("Mon 2 Jan")}
+		summary := plannerWeekDay{Date: d.Format(time.DateOnly), Label: d.Format("Mon 2 Jan")}
 		rows := availability(d, now)
 		if summary.Date == v.Date {
 			v.Occupied = occupiedTimes(rows)
