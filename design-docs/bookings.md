@@ -1,4 +1,8 @@
-# South Bay Bookings
+---
+title: South Bay Bookings
+summary: The former local command exits before opening storage or starting a listener.
+weight: 10
+---
 
 The scheduling tests check daily slots, weekly summaries and room durations with a fixed timetable. Only Go tests can supply that timetable. The former local command exits before opening storage or starting a listener. The starter server is a different application and cannot serve the planner.
 
