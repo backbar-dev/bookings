@@ -25,8 +25,8 @@ jobs:
       - name: Check generated files
         run: make check-generated
       - name: Check the planner packages
-        run: go vet -tags kittest ./internal/store/planner ./internal/web ./cmd/bookings
+        run: go vet ./internal/store/planner ./internal/web ./cmd/bookings
       - name: Run functional tests with the race detector
-        run: go test -short -race -tags kittest -count=1 ./internal/store/planner ./internal/web ./cmd/bookings
+        run: go test -vet=all -short -race -tags kittest -count=1 ./internal/store/planner ./internal/web ./cmd/bookings
       - name: Build the local planner
         run: go build -tags dev -o "$RUNNER_TEMP/bookings" ./cmd/bookings

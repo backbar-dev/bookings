@@ -128,7 +128,7 @@ var testPlanner func(*Server, http.ResponseWriter, *http.Request)
 // needed (make generate), since no handler runs then.
 func New(d Deps) (*Server, error) {
 	if d.Site.Planner && testPlanner == nil {
-		return nil, errors.New("Bookings is unavailable without an availability provider")
+		return nil, errors.New("bookings is unavailable without an availability provider")
 	}
 	staticFS, _ := fs.Sub(embedded, "static")
 	static, err := assets.New(staticFS, "/static/")
