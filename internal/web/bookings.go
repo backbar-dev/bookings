@@ -1,0 +1,273 @@
+package web
+
+import (
+	"crypto/rand"
+	"errors"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/backbar-dev/circuit/gateway"
+	"github.com/backbar-dev/circuit/ownership"
+	"github.com/backbar-dev/circuit/wordfilter"
+
+	"github.com/backbar-dev/bookings/internal/store"
+)
+
+type bookingDay struct {
+	Value string
+	Label string
+}
+
+type bookingRow struct {
+	store.Booking
+	DayLabel string
+}
+
+type bookingsView struct {
+	DemoGeneration string
+	Bookings       []bookingRow
+	Days           []bookingDay
+	Day            string
+	Session        string
+	Purpose        string
+	Suggested      bool
+	Error          string
+	Attempt        string
+	Separate       string
+	Notice         string
+	ResultID       int64
+	Before         int64
+	Older          int64
+	SwapResult     bool
+}
+
+// SeparateDetails keeps a checked box on a plain form from authorising
+// a second copy of some other plan after an edit.
+func (v bookingsView) SeparateDetails() string {
+	return v.Day + "/" + v.Session + "/" + strings.TrimSpace(v.Purpose)
+}
+
+func sailingDayLabel(value string) string {
+	day, err := time.Parse(time.DateOnly, value)
+	if err != nil {
+		return value
+	}
+	return day.Format("Monday 2 January 2006")
+}
+
+const bookingPageSize = 10
+
+func (s *Server) bookings(w http.ResponseWriter, r *http.Request) {
+	if s.store.DemoGeneration() != "" && r.URL.Query().Get("visit") == "ended" {
+		s.visitEnded(w, r, http.StatusOK)
+		return
+	}
+	query := r.URL.Query()
+	v := bookingsView{Before: bookingCursor(query.Get("before"))}
+	// The fleet and race timetable can each suggest one editable field.
+	// Only a normal form submission saves a plan.
+	if s.site.ClubVisit && !query.Has("before") {
+		if member, ok := gateway.From(r.Context()); ok && !member.HasRole(s.site.AdminRole) {
+			codes, examples := query["dinghy"], query["example"]
+			switch {
+			case len(codes) == 1 && len(examples) == 0 && clubDinghy.MatchString(codes[0]):
+				v.Purpose = "Sail " + codes[0]
+			case len(examples) == 1 && len(codes) == 0 && examples[0] == "regatta":
+				// The shared demo offers two rolling weekends, not race entries.
+				v.Purpose = "Regatta practice"
+			}
+			v.Suggested = v.Purpose != ""
+		}
+	}
+	s.showBookings(w, r, v)
+}
+
+// South Bay's two training fleets use numbers 001–006 and 011–014.
+var clubDinghy = regexp.MustCompile(`^SBSC-DGY-0(0[1-6]|1[1-4])$`)
+
+func bookingCursor(value string) int64 {
+	if id, err := strconv.ParseInt(value, 10, 64); err == nil && id > 0 {
+		return id
+	}
+	return 0
+}
+
+func (s *Server) addBooking(w http.ResponseWriter, r *http.Request) {
+	grant, err := s.own.Create(r.Context(), "bookings")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "The form could not be read. Check the details and try again.", http.StatusBadRequest)
+		return
+	}
+	v := bookingDraft(r)
+	save := s.store.AddBooking
+	if extra := r.PostForm.Get("separate_attempt"); extra != "" && r.PostForm.Get("separate_details") == v.SeparateDetails() {
+		v.Attempt = extra
+		save = s.store.AddSeparateBooking
+	}
+	b, err := save(r.Context(), grant, v.Attempt, v.Day, v.Session, v.Purpose)
+	switch {
+	case errors.Is(err, store.ErrVisitEnded):
+		s.visitEnded(w, r, http.StatusConflict)
+		return
+	case errors.Is(err, store.ErrBookingAttempt):
+		v.Attempt = ""
+		v.Error = "This form is out of date. Check your saved plans before trying again."
+	case errors.Is(err, store.ErrBookingMatch):
+		v.Separate = v.Attempt
+		// An active plan matched this member, day, session and purpose. It
+		// may be on an earlier page of their history.
+		day, _ := time.Parse(time.DateOnly, v.Day)
+		v.Error = "You already saved this plan for the " + strings.ToLower(v.Session) + " of " + day.Format("2 January") + "."
+	case errors.Is(err, store.ErrBookingChanged):
+		v.Separate = rand.Text()
+		v.Error = "The previous details were saved. Your changes are still here."
+	case errors.Is(err, store.ErrBookingChoice):
+		v.Error = "Choose one of the listed dates and sessions."
+	case errors.Is(err, store.ErrBookingPurpose):
+		v.Error = "Enter the purpose in one line of plain text, up to 120 characters."
+	case errors.Is(err, store.ErrDemoBookingLimit):
+		v.Error = "The shared demo has reached its saved plan limit. You can save another plan after the next reset."
+	case err != nil:
+		s.fail(w, r, err)
+		return
+	default:
+		v.ResultID = b.ID
+		v.Before = 0
+		v.Attempt = ""
+		v.Notice = "Your plan is saved."
+		if b.Status == "cancelled" {
+			v.Notice = "This plan was already cancelled. It is still cancelled."
+		}
+	}
+	s.showBookings(w, r, v)
+}
+
+// bookingDraft reads the body fields after the form has been parsed.
+func bookingDraft(r *http.Request) bookingsView {
+	return bookingsView{
+		Before:     bookingCursor(r.PostForm.Get("before")),
+		Attempt:    r.PostForm.Get("attempt"),
+		Day:        r.PostForm.Get("day"),
+		Session:    r.PostForm.Get("session"),
+		Purpose:    r.PostForm.Get("purpose"),
+		SwapResult: r.Header.Get("HX-Request") == "true",
+	}
+}
+
+func (s *Server) wordFilterRefused(w http.ResponseWriter, r *http.Request, ref wordfilter.Refusal) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	if !s.currentForm(w, r) {
+		return
+	}
+	if !s.store.DemoGenerationCurrent(r.Context()) {
+		s.visitEnded(w, r, http.StatusConflict)
+		return
+	}
+	if r.Pattern == "POST /bookings" {
+		// Circuit's guard has already parsed the form.
+		v := bookingDraft(r)
+		v.Error = ref.Message
+		s.showBookings(w, r, v)
+		return
+	}
+	// The layout swaps 422 responses. Keep a generic refusal from
+	// replacing another route's target, including the cancellation history.
+	if r.Header.Get("HX-Request") == "true" {
+		w.Header().Set("HX-Reswap", "none")
+	}
+	http.Error(w, ref.Message, http.StatusUnprocessableEntity)
+}
+
+func (s *Server) cancelBooking(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		s.notFound(w, r)
+		return
+	}
+	grant, err := s.own.Check(r.Context(), "bookings", r.PathValue("id"), ownership.Edit)
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	if _, err = s.store.CancelBooking(r.Context(), grant); errors.Is(err, store.ErrVisitEnded) {
+		s.visitEnded(w, r, http.StatusConflict)
+		return
+	} else if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	before := bookingCursor(r.PostFormValue("before"))
+	s.showBookings(w, r, bookingsView{Before: before, ResultID: id, Notice: "Your plan has been cancelled."})
+}
+
+func bookingPage(before int64) string {
+	if before > 0 {
+		return "/bookings?before=" + strconv.FormatInt(before, 10)
+	}
+	return "/bookings"
+}
+
+func (s *Server) showBookings(w http.ResponseWriter, r *http.Request, v bookingsView) {
+	scope, err := s.own.Visible(r.Context(), "bookings")
+	if err != nil {
+		s.refuse(w, r, err)
+		return
+	}
+	list, err := s.store.Bookings(r.Context(), scope, v.Before, bookingPageSize+1)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if v.ResultID > 0 {
+		// A retry can arrive after newer plans pushed its result off the page.
+		displaced := len(list) > bookingPageSize && v.ResultID < list[bookingPageSize-1].ID
+		if displaced {
+			v.Before = v.ResultID + 1
+		}
+		page := bookingPage(v.Before)
+		if r.Header.Get("HX-Request") != "true" {
+			http.Redirect(w, r, page+"#plan-"+strconv.FormatInt(v.ResultID, 10), http.StatusSeeOther)
+			return
+		}
+		if displaced {
+			list, err = s.store.Bookings(r.Context(), scope, v.Before, bookingPageSize+1)
+			if err != nil {
+				s.fail(w, r, err)
+				return
+			}
+		}
+		if v.SwapResult || displaced {
+			w.Header().Set("HX-Replace-Url", page)
+		}
+	}
+	if len(list) > bookingPageSize {
+		list = list[:bookingPageSize]
+		v.Older = list[len(list)-1].ID
+	}
+	v.DemoGeneration = s.store.DemoGeneration()
+	for _, day := range s.store.BookingDays() {
+		v.Days = append(v.Days, bookingDay{Value: day, Label: sailingDayLabel(day)})
+	}
+	if v.Attempt == "" {
+		v.Attempt = rand.Text()
+	}
+	for _, b := range list {
+		v.Bookings = append(v.Bookings, bookingRow{Booking: b, DayLabel: sailingDayLabel(b.Day)})
+	}
+	status := http.StatusOK
+	if v.Error != "" {
+		status = http.StatusUnprocessableEntity
+	}
+	if r.Header.Get("HX-Request") == "true" {
+		s.renderPartial(w, r, status, "booking-update", v)
+		return
+	}
+	s.render(w, r, status, "bookings.html", "Bookings", v)
+}

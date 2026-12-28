@@ -1,0 +1,327 @@
+package web
+
+import (
+	"crypto/rand"
+	"database/sql"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/backbar-dev/circuit/sqlitex"
+	"github.com/backbar-dev/circuit/testkit"
+	"github.com/backbar-dev/circuit/wordfilter"
+
+	"github.com/backbar-dev/bookings/internal/config"
+	"github.com/backbar-dev/bookings/internal/store"
+)
+
+const (
+	demoOrigin = "https://bookings.demo.backbar.run"
+	visitA     = "348e3fc4806df2a233ab07d41caae1da"
+	visitB     = "03ccc5233eb52f62a0f77a29ba24e052"
+)
+
+var demoMember = testkit.Identity{Email: "member@example.org", Roles: []string{"user"}}
+
+func demoStore(t *testing.T) (*store.Store, *sql.DB) {
+	t.Helper()
+	st, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "app.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	db, err := sqlitex.Open(st.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return st, db
+}
+
+func prepareGeneration(t *testing.T, db *sql.DB) {
+	t.Helper()
+	if _, err := db.ExecContext(t.Context(), "CREATE TABLE demo_generation (id INTEGER PRIMARY KEY CHECK(id = 1), value TEXT NOT NULL, first_saturday TEXT NOT NULL DEFAULT '2027-01-16')"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func setGeneration(t *testing.T, db *sql.DB, generation any) {
+	t.Helper()
+	if _, err := db.ExecContext(t.Context(), "INSERT INTO demo_generation (id,value) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET value = excluded.value", generation); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type demoServer struct {
+	app     *Server
+	handler http.Handler
+	signer  *testkit.Signer
+}
+
+func newDemoServer(t *testing.T, st *store.Store, publicURL string) demoServer {
+	t.Helper()
+	site := Site{Name: "bookings", Title: "South Bay Bookings"}
+	signer := testkit.SignedIdentity(t, site.Name)
+	srv, err := New(Deps{Store: st, Config: config.Config{PublicURL: publicURL}, Site: site})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return demoServer{app: srv, handler: srv.Handler(), signer: signer}
+}
+
+func newDemoDataset(t *testing.T, generation string) (demoServer, *sql.DB) {
+	t.Helper()
+	st, db := demoStore(t)
+	prepareGeneration(t, db)
+	setGeneration(t, db, generation)
+	return newDemoServer(t, st, demoOrigin), db
+}
+
+func (s demoServer) request(who testkit.Identity, method, path string, data url.Values, headers map[string]string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, s.app.cfg.PublicURL+path, strings.NewReader(data.Encode()))
+	r.Header.Set("Origin", s.app.cfg.PublicURL)
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	who.Sign(r)
+	if who.Named() || len(who.Roles) > 0 {
+		s.signer.Sign(r)
+	}
+	for name, value := range headers {
+		r.Header.Set(name, value)
+	}
+	w := httptest.NewRecorder()
+	s.handler.ServeHTTP(w, r)
+	return w
+}
+
+func assertDemoResponse(t *testing.T, w *httptest.ResponseRecorder, status int, want ...string) {
+	t.Helper()
+	if w.Code != status {
+		t.Fatalf("status %d, want %d: %s", w.Code, status, w.Body.String())
+	}
+	for _, value := range want {
+		if !strings.Contains(w.Body.String(), value) {
+			t.Errorf("response is missing %q", value)
+		}
+	}
+}
+
+func assertVisitEnded(t *testing.T, w *httptest.ResponseRecorder, discard ...string) {
+	t.Helper()
+	assertDemoResponse(t, w, http.StatusConflict, "Your change was not saved.", `href="/bookings">Open the current sailing planner`)
+	for _, value := range append(discard, "demo_generation", `id="new-plan"`, `id="booking-history"`) {
+		if strings.Contains(w.Body.String(), value) {
+			t.Errorf("refusal contains %q", value)
+		}
+	}
+	if w.Header().Get("Cache-Control") != "private, no-store" {
+		t.Error("refusal can be cached")
+	}
+}
+
+func generationInput(value string) string {
+	return `name="demo_generation" value="` + value + `"`
+}
+
+func TestDemoNeedsPreparedDataset(t *testing.T) {
+	st, db := demoStore(t)
+	d := Deps{Store: st, Config: config.Config{PublicURL: demoOrigin}}
+	refuseBoot := func() {
+		t.Helper()
+		if _, err := New(d); err == nil {
+			t.Fatal("demo started without a valid SQLite text marker")
+		}
+	}
+	refuseBoot()
+	prepareGeneration(t, db)
+	refuseBoot()
+	for _, invalid := range []any{"", "too short", strings.ToUpper(visitA), []byte(visitA)} {
+		setGeneration(t, db, invalid)
+		refuseBoot()
+	}
+	setGeneration(t, db, visitA)
+	for range 2 {
+		s, err := New(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.store.DemoGeneration() != visitA {
+			t.Fatal("boot changed the marker in the prepared dataset")
+		}
+	}
+	// An incorrectly prepared table must not let SQLite pick either visit.
+	broken, rows := demoStore(t)
+	if _, err := rows.Exec("CREATE TABLE demo_generation (id INTEGER, value TEXT, first_saturday TEXT NOT NULL DEFAULT '2027-01-16')"); err != nil {
+		t.Fatal(err)
+	}
+	d.Store = broken
+	if _, err := rows.Exec("INSERT INTO demo_generation (id,value) VALUES (1, ?), (1, ?)", visitA, visitB); err != nil {
+		t.Fatal(err)
+	}
+	refuseBoot()
+	if _, err := rows.Exec("UPDATE demo_generation SET id = 2 WHERE value = ?", visitB); err != nil {
+		t.Fatal(err)
+	}
+	refuseBoot()
+	// The old address still works as an ordinary installation, even with a
+	// demo table present.
+	ordinary := newDemoServer(t, st, "https://bookings.backbar.run")
+	page := ordinary.request(demoMember, http.MethodGet, "/bookings?demo_generation="+visitA, nil, nil)
+	assertDemoResponse(t, page, http.StatusOK, `id="new-plan"`)
+	if strings.Contains(page.Body.String(), "demo_generation") || strings.Contains(page.Body.String(), "Everyone can see what you enter.") {
+		t.Fatal("ordinary installation enabled demo behavior")
+	}
+}
+
+func TestDemoGuardsEveryWriteRoute(t *testing.T) {
+	testkit.SkipInMutationRun(t)
+	t.Setenv(wordfilter.Env, "on")
+	s, _ := newDemoDataset(t, visitB)
+
+	const oldDraft = "Fictional plan from an earlier visit"
+	stale := bookingValues(rand.Text(), oldDraft)
+	stale.Set("demo_generation", visitA)
+	writes := 0
+	for _, route := range s.app.Routes().Routes() {
+		switch route.Method {
+		case "GET", "HEAD", "OPTIONS":
+			continue
+		}
+		writes++
+		member := demoMember
+		member.Roles = []string{route.Level.RoleName()}
+		path := strings.ReplaceAll(route.Path, "{id}", "1")
+		t.Run(route.Pattern, func(t *testing.T) {
+			w := s.request(member, route.Method, path, stale, nil)
+			assertVisitEnded(t, w, oldDraft, stale.Get("attempt"), visitB)
+		})
+	}
+	if writes != 2 {
+		t.Fatalf("check the new set of %d write routes", writes)
+	}
+	foreign := map[string]string{"Origin": "https://other.example.org"}
+	assertDemoResponse(t, s.request(demoMember, http.MethodPost, "/bookings", stale, foreign), http.StatusForbidden)
+	assertDemoResponse(t, s.request(testkit.Identity{}, http.MethodPost, "/bookings", stale, nil), http.StatusUnauthorized)
+	// Circuit's user access level admits any named identity.
+	admin := testkit.Identity{Email: demoMember.Email, Roles: []string{AdminRole}}
+	assertVisitEnded(t, s.request(admin, http.MethodPost, "/bookings", stale, nil), oldDraft)
+
+	const blockedDraft = "shit from an earlier visit"
+	hx := map[string]string{"HX-Request": "true"}
+	for _, values := range [][]string{nil, {visitB, visitB}, {visitA}} {
+		draft := bookingValues(rand.Text(), blockedDraft)
+		draft["demo_generation"] = values
+		w := s.request(demoMember, http.MethodPost, "/bookings?demo_generation="+visitB, draft, hx)
+		assertVisitEnded(t, w, blockedDraft, draft.Get("attempt"), visitB)
+		if w.Header().Get("HX-Redirect") != "/bookings?visit=ended" {
+			t.Fatal("HTMX refusal did not navigate away from the old form")
+		}
+	}
+	landing := s.request(demoMember, http.MethodGet, "/bookings?visit=ended", nil, nil)
+	assertDemoResponse(t, landing, http.StatusOK, "Your change was not saved.", `href="/bookings">Open the current sailing planner`)
+	if strings.Contains(landing.Body.String(), `id="new-plan"`) {
+		t.Fatal("the reset notice redisplayed a booking form")
+	}
+
+	// An ordinary rejection of a current draft still renders the form
+	// result and cancellation forms with the marker.
+	setup := bookingValues(rand.Text(), "Safety boat practice")
+	setup.Set("demo_generation", visitB)
+	assertDemoResponse(t, s.request(demoMember, http.MethodPost, "/bookings", setup, nil), http.StatusSeeOther)
+	current := bookingValues(rand.Text(), blockedDraft)
+	current.Set("demo_generation", visitB)
+	w := s.request(demoMember, http.MethodPost, "/bookings?demo_generation="+visitA, current, hx)
+	assertDemoResponse(t, w, http.StatusUnprocessableEntity, wordfilter.Message, `id="booking-result" hx-swap-oob="outerHTML"`, `action="/bookings/1/cancel"`)
+	if strings.Count(w.Body.String(), generationInput(visitB)) != 2 {
+		t.Fatal("current refusal did not retain the generation in both forms")
+	}
+}
+
+func TestDemoCancellationAcrossReset(t *testing.T) {
+	testkit.SkipInMutationRun(t)
+	visit := func(generation, purpose string) (demoServer, *sql.DB, url.Values) {
+		t.Helper()
+		s, db := newDemoDataset(t, generation)
+		for _, name := range []string{purpose, "A later plan"} {
+			form := bookingValues(rand.Text(), name)
+			form.Set("demo_generation", generation)
+			assertDemoResponse(t, s.request(demoMember, http.MethodPost, "/bookings", form, nil), http.StatusSeeOther)
+		}
+		page := s.request(demoMember, http.MethodGet, "/bookings?before=2", nil, nil)
+		assertDemoResponse(t, page, http.StatusOK, purpose)
+		cancel := regexp.MustCompile(`(?s)<form[^>]*action="/bookings/1/cancel"[^>]*>(.*?)</form>`).FindStringSubmatch(page.Body.String())
+		if len(cancel) != 2 || !strings.Contains(cancel[1], generationInput(generation)) ||
+			!strings.Contains(cancel[1], `name="before" value="2"`) || strings.Contains(cancel[1], `name="attempt"`) ||
+			strings.Count(page.Body.String(), generationInput(generation)) != 2 {
+			t.Fatal("expected the create form and cancellation with the generation and history cursor")
+		}
+		return s, db, url.Values{"demo_generation": {generation}, "before": {"2"}}
+	}
+
+	const cancelPath = "/bookings/1/cancel"
+	_, _, held := visit(visitA, "Plan before the reset")
+	fresh, db, current := visit(visitB, "Plan after the reset")
+	hx := map[string]string{"HX-Request": "true"}
+	stale := fresh.request(demoMember, http.MethodPost, cancelPath+"?demo_generation="+visitB, held, hx)
+	assertVisitEnded(t, stale, "Plan before the reset", "Plan after the reset")
+	if stale.Header().Get("HX-Redirect") != "/bookings?visit=ended" {
+		t.Fatal("stale HTMX cancellation did not leave the old planner")
+	}
+	history := fresh.request(demoMember, http.MethodGet, "/bookings?before=2", nil, hx)
+	assertDemoResponse(t, history, http.StatusOK, "Active plan", generationInput(visitB))
+	if strings.Contains(history.Body.String(), `id="booking-result"`) {
+		t.Fatal("a history page turn could replace the generation of an open draft")
+	}
+	for range 2 {
+		page := fresh.request(demoMember, http.MethodPost, cancelPath+"?demo_generation="+visitA, current, hx)
+		assertDemoResponse(t, page, http.StatusOK, "Cancelled plan", "Plan after the reset", `name="before" value="2"`)
+	}
+	checkRecord := func(id int, wantStatus string, wantRevision int) {
+		t.Helper()
+		var status string
+		var revision int
+		if err := db.QueryRowContext(t.Context(), "SELECT status, revision FROM bookings WHERE id = ?", id).Scan(&status, &revision); err != nil {
+			t.Fatal(err)
+		}
+		if status != wantStatus || revision != wantRevision {
+			t.Errorf("plan %d became %s at revision %d, want %s at revision %d", id, status, revision, wantStatus, wantRevision)
+		}
+	}
+	checkRecord(1, "cancelled", 2)
+
+	// A serving copy left running must also stop writing if the marker has
+	// changed since startup, even when the posted marker matches its forms.
+	setGeneration(t, db, visitA)
+	assertVisitEnded(t, fresh.request(demoMember, http.MethodPost, "/bookings/2/cancel", current, hx))
+	const obsolete = "Draft from the obsolete process"
+	add := bookingValues(rand.Text(), obsolete)
+	add.Set("demo_generation", visitB)
+	assertVisitEnded(t, fresh.request(demoMember, http.MethodPost, "/bookings", add, hx), obsolete)
+	checkRecord(2, "active", 1)
+	page := fresh.request(demoMember, http.MethodGet, "/bookings", nil, nil)
+	if strings.Contains(page.Body.String(), obsolete) {
+		t.Fatal("an obsolete serving copy saved a plan")
+	}
+}
+
+func TestDemoRefusesNewPlansWhenFull(t *testing.T) {
+	s, db := newDemoDataset(t, visitA)
+	if _, err := db.ExecContext(t.Context(), `
+		WITH RECURSIVE rows(n) AS (VALUES (1) UNION ALL SELECT n+1 FROM rows WHERE n < 1000)
+		INSERT INTO bookings(owner_email, day, session, purpose, status, revision, created_at, updated_at)
+		SELECT 'past@example.org', '2027-01-16', 'Morning', 'Earlier plan', 'cancelled', 2,
+			'2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z' FROM rows`); err != nil {
+		t.Fatal(err)
+	}
+	const purpose = "Training with the sailing coach"
+	form := bookingValues(rand.Text(), purpose)
+	form.Set("demo_generation", visitA)
+	const notice = "The shared demo has reached its saved plan limit. You can save another plan after the next reset."
+	plain := s.request(demoMember, http.MethodPost, "/bookings", form, nil)
+	assertDemoResponse(t, plain, http.StatusUnprocessableEntity, notice, `value="`+purpose+`"`, generationInput(visitA))
+	hx := s.request(demoMember, http.MethodPost, "/bookings", form, map[string]string{"HX-Request": "true"})
+	assertDemoResponse(t, hx, http.StatusUnprocessableEntity, notice, `id="booking-result" hx-swap-oob="outerHTML"`, generationInput(visitA))
+}

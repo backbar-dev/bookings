@@ -1,0 +1,45 @@
+backbar: 1
+name: bookings
+title: 'South Bay Bookings'
+site:
+  health:
+    command: [CMD, /app, -healthcheck]
+data:
+  class: personal # Plans belong to the signed-in account.
+settings:
+  - name: TIME_ZONE
+    default: "Australia/Melbourne"
+    secret: false
+    required: false
+  - name: WORD_FILTER
+    default: "off"
+    secret: false
+    required: false
+storage:
+  - path: /data
+    kind: data
+    backup: sqlite
+roles:
+  - name: admin
+    label: Administrator
+routes:
+  - {path: /, methods: [GET], who: public}
+  - {path: /brand/**, methods: [GET], who: public}
+  - {path: /privacy, methods: [GET], who: public}
+  - {path: /static/**, methods: [GET], who: public}
+  - {path: /bookings, methods: [GET, POST], who: user}
+  - {path: /bookings/**, methods: [POST], who: user}
+  - {path: /admin, methods: [GET], who: admin}
+circuit:
+  records:
+    - table: bookings
+      label: Private bookings
+      read: private
+      change: private
+      owner: owner_email
+      reason: A member can read and change only booking records owned by their signed-in account
+  libraries:
+    - module: gopkg.in/yaml.v3
+      purpose: Reads brand/brand.yaml
+    - module: github.com/backbar-dev/label
+      purpose: The brand pack contract and the shared fonts, which make pack and make generate use
