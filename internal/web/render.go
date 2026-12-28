@@ -68,7 +68,7 @@ type view struct {
 	Path       string
 	Title      string
 	Data       any
-	SwitchLink template.HTML
+	SwitchLink any // Only Circuit renders the demo link, including its URL and label.
 }
 
 func (s *Server) newView(r *http.Request, title string, data any) view {
