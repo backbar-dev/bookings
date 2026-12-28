@@ -54,7 +54,7 @@
     <input type="hidden" name="separate_details" value="{{.Data.SeparateDetails}}">
     <label><input type="checkbox"{{if ne .Data.Attempt .Data.Separate}} required{{end}} aria-describedby="plan-match" name="separate_attempt" value="{{.Data.Separate}}"> {{if eq .Data.Attempt .Data.Separate}}Save another copy{{else}}Save as a separate plan{{end}}</label>
   {{end}}
-  <span id="booking-notice" role="status"{{if .Data.Notice}} data-receipt{{end}}>{{.Data.Notice}}</span>
+  <span id="booking-notice" role="status"{{if .Data.Notice}} data-receipt{{end}}>{{.Data.Notice}}{{if and .Data.SwapResult .Data.ResultID}} <a href="#plan-{{.Data.ResultID}}">View plan {{.Data.ResultID}}</a>{{end}}</span>
   <span class="booking-private-note">{{if .Site.ClubVisit}}Saving a plan does not reserve a boat.{{else}}Only your account can see this plan. It does not reserve a boat.{{end}}</span>
 </div>
 {{end}}
@@ -70,7 +70,7 @@
   {{if .Data.Before}}<input type="hidden" form="new-plan" name="before" value="{{.Data.Before}}">{{end}}
   <div class="booking-card-heading">
     {{if not .Site.ClubVisit}}<p class="booking-eyebrow">Personal record</p>{{end}}
-    <h2 id="booking-history-title" tabindex="-1">{{if .SwitchLink}}{{if .Identity.HasRole .Site.AdminRole}}Administrator{{else}}Member{{end}} plans{{else}}Saved plans{{end}}</h2>
+    <h2 id="booking-history-title" tabindex="-1">Saved plans{{if .SwitchLink}} · {{if .Identity.HasRole .Site.AdminRole}}Administrator{{else}}Member{{end}}{{end}}</h2>
     {{if .Site.ClubVisit}}<p class="booking-intro">Anyone using this demo account can see and cancel these plans.</p>{{end}}
   </div>
   {{if .Data.Bookings}}

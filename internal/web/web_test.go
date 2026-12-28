@@ -162,7 +162,7 @@ func TestPlannerDemoSwitch(t *testing.T) {
 			t.Fatalf("%s: want one switch on planner, status %d", tc.roles, w.Code)
 		}
 		for _, want := range []string{
-			"<strong>" + tc.name + "</strong>", ">" + tc.name + " plans</h2>",
+			"<strong>" + tc.name + "</strong>", ">Saved plans · " + tc.name + "</h2>",
 			`href="https://demo.example.com/demo/switch?as=` + tc.target + `&amp;rd=` + rd + `">` + tc.label + `</a>`,
 		} {
 			if !strings.Contains(body, want) {

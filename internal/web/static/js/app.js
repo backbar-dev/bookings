@@ -52,6 +52,8 @@ document.addEventListener("alpine:init", () => {
       if (isVisitReset(xhr)) return;
       const source = requestConfig.elt;
       if (source.matches(".booking-pages a")) {
+        // A receipt can only point into the page that contains its plan.
+        if (successful) this.$el.querySelector("#booking-notice a")?.remove();
         // A shorter list can leave the new page behind the masthead.
         // Only follow an explicit page turn when focus left with its link.
         if (successful && document.activeElement === document.body) {
@@ -157,7 +159,7 @@ document.addEventListener("alpine:init", () => {
       // A late reply must not clear a newer draft or its warning.
       if (!current) {
         const notice = result.querySelector("#booking-notice");
-        notice.textContent += " Your latest changes are still a draft.";
+        notice.append(" Your latest changes are still a draft.");
         return;
       }
       fields.day.value = "";

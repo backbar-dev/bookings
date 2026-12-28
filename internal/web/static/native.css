@@ -362,6 +362,12 @@
 .native .booking-private-note { color: var(--booking-muted); }
 .native #booking-result p ~ .booking-private-note,
 .native #booking-notice:not(:empty) ~ .booking-private-note { display: none; }
+.native #booking-notice a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 650;
+}
 .native #booking-result p { margin: 0; text-wrap: balance; }
 .native #booking-result label { display: flex; margin: 0; gap: var(--space-2); align-items: center; min-block-size: 2.75rem; cursor: pointer; }
 .native #booking-result input[type="checkbox"] { flex: none; margin: 0; inline-size: 1.15rem; block-size: 1.15rem; accent-color: var(--booking-teal-deep); }
