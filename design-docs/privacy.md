@@ -18,9 +18,14 @@ personal information and why.
 
 ## Where it is kept
 
-Bookings stores plans in its own SQLite database. The app sends no
-plan details by email or to another service. The [connections](connections.md) page is
-generated from `backbar.yaml`.
+Saving keeps the plan in the Bookings SQLite database. The server sends
+no email and makes no calls to other apps. The [connections](connections.md)
+page lists the services declared in `backbar.yaml`.
+
+In South Bay, following **Ask about this plan** takes the browser to
+Requests with the day and session. Following a dinghy code opens that
+equipment in Register. Only the code goes in that link. Neither link
+includes the plan number or the member's free text.
 
 ## How long it is kept
 

@@ -85,7 +85,11 @@
       </div>
       <h3 id="booking-day-{{.ID}}">{{.DayLabel}}</h3>
       <p id="booking-session-{{.ID}}" class="booking-record-session">{{.Session}}</p>
-      <p id="booking-purpose-{{.ID}}" class="booking-record-purpose">{{.Purpose}}</p>
+      <p id="booking-purpose-{{.ID}}" class="booking-record-purpose">
+        {{- with and $member .DinghyCode -}}
+          Sail <a href="https://register.demo.backbar.run/assets/{{.}}" rel="noreferrer" aria-label="View {{.}} in Register" x-bind:inert="pending">{{.}}</a>
+        {{- else -}}{{.Purpose}}{{- end -}}
+      </p>
       {{if eq .Status "active"}}
       {{$hasActive = true}}
       {{if $member}}
