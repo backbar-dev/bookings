@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "schema": [
+    "CREATE TABLE \"bookings\" (\n    id          INTEGER PRIMARY KEY,\n    owner_email TEXT NOT NULL CHECK (length(owner_email) BETWEEN 3 AND 254),\n    day         TEXT NOT NULL CHECK (date(day, '+0 days') IS day AND strftime('%w', day) IN ('0', '6')),\n    session     TEXT NOT NULL CHECK (session IN ('Morning', 'Afternoon')),\n    purpose     TEXT NOT NULL CHECK (length(purpose) BETWEEN 1 AND 120),\n    status      TEXT NOT NULL CHECK (status IN ('active', 'cancelled')),\n    revision    INTEGER NOT NULL CHECK (revision \u003e 0),\n    created_at  TEXT NOT NULL,\n    updated_at  TEXT NOT NULL,\n    attempt     TEXT\n)",
+    "CREATE TABLE kit_jobs (\n\tid INTEGER PRIMARY KEY,\n\tkind TEXT NOT NULL,\n\tpayload BLOB NOT NULL,\n\tidem_key TEXT UNIQUE,\n\tstate TEXT NOT NULL CHECK (state IN ('queued', 'running', 'done', 'failed')),\n\tattempts INTEGER NOT NULL DEFAULT 0,\n\tmax_attempts INTEGER NOT NULL,\n\trun_at INTEGER NOT NULL,\n\tlocked_by TEXT,\n\tlocked_until INTEGER,\n\tlast_error TEXT,\n\tcreated_at INTEGER NOT NULL,\n\tupdated_at INTEGER NOT NULL,\n\ttenant TEXT,\n\tephemeral INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE kit_leases (\n\t\tname TEXT PRIMARY KEY,\n\t\tholder TEXT NOT NULL,\n\t\texpires_at INTEGER NOT NULL,\n\t\tacquired_at INTEGER NOT NULL)",
+    "CREATE TABLE kit_migrations (\n\t\tname TEXT PRIMARY KEY, sha256 TEXT NOT NULL, applied_at TEXT NOT NULL)",
+    "CREATE TABLE notes (\n    id         INTEGER PRIMARY KEY,\n    body       TEXT    NOT NULL CHECK (length(body) BETWEEN 1 AND 2000),\n    created_at TEXT    NOT NULL -- RFC 3339, UTC\n)",
+    "CREATE UNIQUE INDEX bookings_by_attempt ON bookings(owner_email, attempt)",
+    "CREATE INDEX bookings_owner_history ON bookings(owner_email, id DESC)",
+    "CREATE INDEX kit_jobs_due ON kit_jobs (state, run_at)"
+  ],
+  "migrations": [
+    {
+      "migration": "0001_init.sql",
+      "sha256": "91c64fa45206f46098282bc2913e0987b0263615ed32cd530ac65c80fec9e3a8"
+    },
+    {
+      "migration": "0002_bookings.sql",
+      "sha256": "47fbdda9dbeb233a62a4e8cdf687adfda62bfa3b85f32a612d875648a8d6ffe4"
+    },
+    {
+      "migration": "0003_booking_attempt.sql",
+      "sha256": "ddf99506649aa24d1f4517aac6b28a584dd84174716705e07bb0e7c953f999c9"
+    },
+    {
+      "migration": "0004_sailing_weekends.sql",
+      "sha256": "cd9643a54833339d7b94b9ffcf434af94eee41929532a78b5c47435d3205b339"
+    }
+  ],
+  "allowed": [
+    {
+      "table": "bookings",
+      "column": "session",
+      "values": [
+        "Afternoon",
+        "Morning"
+      ]
+    },
+    {
+      "table": "bookings",
+      "column": "status",
+      "values": [
+        "active",
+        "cancelled"
+      ]
+    }
+  ]
+}

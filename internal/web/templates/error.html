@@ -1,0 +1,13 @@
+{{define "content"}}
+{{$clubMember := and .SignedIn .Site.ClubVisit (not (.Identity.HasRole .Site.AdminRole))}}
+<div class="page-head page-head--error">
+  <div>
+    <h1>{{.Data.Heading}}</h1>
+    {{with .Data.Body}}<p class="lede">{{.}}</p>{{end}}
+    <p class="actions">
+      <a class="button button--primary" href="{{if $clubMember}}/bookings{{else}}/{{end}}">{{if $clubMember}}Return to sailing plans{{else}}Return to the home page{{end}}{{template "icon-arrow"}}</a>
+    </p>
+  </div>
+  {{template "shapes" "shapes--large shapes--tumbled"}}
+</div>
+{{end}}

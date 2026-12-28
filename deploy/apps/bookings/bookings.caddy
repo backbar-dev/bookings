@@ -1,0 +1,85 @@
+# Generated from the app's route list by Circuit. Do not edit:
+# change the routes in the app, then run make generate.
+# Keep comments free of braces: the server's route renderer counts them.
+# scaffold-signed-identity -- checks the gateway's signed identity on gated requests
+# scaffold-app-label: "South Bay Bookings"
+# scaffold-roles: admin "Administrator"
+bookings.{$DOMAIN} {
+	# GET /bookings, POST /bookings: role user
+	@r1 path /bookings
+	handle @r1 {
+		import role "bookings" "user" bookings:8080
+	}
+	# GET /healthz: public (container health check)
+	@r2 path /healthz
+	handle @r2 {
+		# scaffold-lint: open-path -- /healthz: container health check
+		@r2_other not method GET HEAD
+		header @r2_other Allow "GET, HEAD"
+		respond @r2_other 405
+		reverse_proxy bookings:8080 {
+			import strip_public
+		}
+	}
+	# GET /privacy: public (the privacy policy)
+	@r3 path /privacy
+	handle @r3 {
+		# scaffold-lint: open-path -- /privacy: the privacy policy
+		@r3_other not method GET HEAD
+		header @r3_other Allow "GET, HEAD"
+		respond @r3_other 405
+		reverse_proxy bookings:8080 {
+			import strip_public
+		}
+	}
+	# GET /admin: role admin
+	@r4 path /admin
+	handle @r4 {
+		import role "bookings" "admin" bookings:8080
+	}
+	# GET /<$>: public (the landing page)
+	@r5 path /
+	handle @r5 {
+		# scaffold-lint: open-path -- /: the landing page
+		@r5_other not method GET HEAD
+		header @r5_other Allow "GET, HEAD"
+		respond @r5_other 405
+		reverse_proxy bookings:8080 {
+			import strip_public
+		}
+	}
+	# POST /bookings/<id>/cancel: role user
+	@r6 path /bookings/*
+	handle @r6 {
+		import role "bookings" "user" bookings:8080
+	}
+	# GET /static/: public (stylesheets, scripts and fonts)
+	@r7 path /static /static/*
+	handle @r7 {
+		# scaffold-lint: open-path -- /static /static/*: stylesheets, scripts and fonts
+		@r7_other not method GET HEAD
+		header @r7_other Allow "GET, HEAD"
+		respond @r7_other 405
+		reverse_proxy bookings:8080 {
+			import strip_public
+		}
+	}
+	# GET /brand/: public (logo and icons)
+	@r8 path /brand /brand/*
+	handle @r8 {
+		# scaffold-lint: open-path -- /brand /brand/*: logo and icons
+		@r8_other not method GET HEAD
+		header @r8_other Allow "GET, HEAD"
+		respond @r8_other 405
+		reverse_proxy bookings:8080 {
+			import strip_public
+		}
+	}
+	# Any path the app did not register: answered 404 by Caddy, so nothing
+	# undeclared reaches the app. On a site with roles it is answered only
+	# to a holder of the user role, as the renderer requires of a catch-all.
+	handle {
+		import role_gate "bookings" "user"
+		respond 404
+	}
+}

@@ -1,0 +1,10 @@
+# Copied by make pack from the release below. Do not edit: run make pack.
+module github.com/backbar-dev/label
+version v0.14.0
+pack harbour-glass
+sum h1:ZGmasbb3vQVgx6bwArr2Bx7/toiyxb8l6H5ViEHEd8M=
+file brand.css cba0b56b754b8e1e3f77cf428ff7c15cbc91d3185a87bffbe25992467b2141de
+file brand.yaml e25d72837dc4371f8b790c31558dc5e0d21e1cd5dceda946829bd3755aee3291
+file icon.svg 51ea2662bffef362ddf71a42491bdf02689aa9eede876655483ae3325a6a7ab2
+file logo-on-band.svg 39cca427750c755466f133e91268acfe741331423a44b1b43080b8c45b1a1997
+file logo.svg c3fb2881ed3a58830d7ed6298218e4dbfcb56955dde3810351fcccd3b79620c3

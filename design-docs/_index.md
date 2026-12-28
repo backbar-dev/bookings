@@ -1,0 +1,45 @@
+---
+title: South Bay Bookings
+summary: Members can save and cancel a half-day sailing plan.
+status: in development
+contact: 'Unassigned'
+decided-by: Project owner
+weight: 50
+---
+
+A South Bay Sailing Club member can choose a date and session, save a
+plan, review their plans and cancel one. Anyone using the same demonstration
+account can see and cancel its plans. Saving a plan does not reserve a boat
+or check availability.
+A new form asks before saving a second active plan for the same member,
+day, session and purpose. The comparison ignores surrounding whitespace.
+Cancelling allows a new plan. Resending the same form returns its original
+result even if that plan has since been cancelled.
+
+Only synthetic identities and non-sensitive details belong in this journey.
+No live release or operational booking service is configured.
+
+## Who does what
+
+| Role | Held by | Does in the app |
+|---|---|---|
+| Member | Anyone who signs in through the gateway | Reads, adds and cancels the signed-in account's plans |
+| Administrator | Holders of the app's Administrator role | Can view the administration page without access to another account's plans |
+
+## Decisions
+
+The owner confirmed these settings for the shared demonstration on 27 December 2026.
+The shared accounts are for fictional data only.
+
+1. Landing and privacy pages are public. Viewing or changing plans requires the user role.
+2. No page admits someone by network location alone.
+3. The gateway assigns the user and administrator roles.
+4. Only the owning account can read or cancel a plan. All visitors using that account share access. Administrators have no override.
+5. Personal data class because a plan is linked to a signed-in account.
+6. The app sends no plan information to another service or by mail.
+7. No break-glass access.
+
+## Connections
+
+The [connections](connections.md) page lists every service that sends
+information to the app and every service the app sends information to.

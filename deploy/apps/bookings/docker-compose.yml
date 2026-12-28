@@ -1,0 +1,58 @@
+# Reference Compose file for this app. Follow docs/DEPLOYING.md to add a
+# declared server copy. Machine generates apps/<copy>/docker-compose.yml
+# from the declaration and the server's decisions.
+#
+# The line below gives the app's proxy network a fixed subnet of its own.
+# The server's route renderer writes that network, joins Caddy to it at .2,
+# below the range Docker hands out, and refuses two apps on one subnet.
+# The app believes identity headers only from BACKBAR_PROXY_ADDRESS, set
+# below to that address, and does not start without it. scripts/init.sh
+# chooses the subnet for each new app. If the renderer reports that another
+# app on the server uses it, change the number in both places.
+# scaffold-proxy-subnet: 10.232.188.0/24
+services:
+  "bookings":
+    image: ghcr.io/backbar-dev/bookings:main
+    labels:
+      vps-scaffold.demo.prepare: "-demo-data"
+    restart: unless-stopped
+    # CIS Docker section 5 hardening. The audit and CI check every line.
+    user: "65532:65532"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    # The deploy writes .env from secrets/apps/bookings/.env.sops. It is
+    # optional here so that `docker compose config` works without it; the app
+    # itself refuses to start without PUBLIC_URL, so a missing file still
+    # fails the deploy.
+    env_file:
+      - path: ./.env
+        required: false
+    environment:
+      BACKBAR_PROXY_ADDRESS: 10.232.188.2
+    volumes:
+      - bookings_data:/data
+    # A person waits on this app, so it does not swap (see the scaffold's
+    # docs/04-server-repo.md). Raise the limit only after measuring.
+    cgroup_parent: vps-noswap.slice
+    mem_limit: 128m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      # Failures in this window are forgiven. On a one-vCPU server a deploy
+      # that starts several containers at once can delay this app's first
+      # answer by minutes, so the window covers the slowest start.
+      start_period: 120s
+    # No ports: Caddy reaches the app on its generated proxy network.
+    # When the app sends to the demonstration's captured inbox, the server
+    # adds the internal network that needs; the app's compose file names none.
+
+volumes:
+  bookings_data:

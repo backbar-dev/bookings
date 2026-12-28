@@ -1,48 +1,39 @@
-"""Guard the documentation-only distribution until Bookings has a real service."""
+"""Check the exact Bookings source distribution and its public statement."""
 
 import hashlib
 import subprocess
 import sys
 
-# Review this list and the public statement together when the service changes.
-FILES = {"AGENTS.md", "README.md", "LICENSE", ".github/check_distribution.py",
-         ".github/workflows/distribution.yml"}
+# Review the public statement and every added or removed path together.
+# Review the inventory with git ls-tree -r --format='%(objectmode) %(path)' HEAD | LC_ALL=C sort -k2
 AGENTS = "43879df79e4cf8921a75318af97e33800d136f106309dc75abcc421723f14610"
 LICENCE = "516476e10e2fd8dea141c3f84fa4ecbe47567c51a56cbe3d90461f129b35b03d"
-STATEMENT = (
-    b"# South Bay Bookings\n\n"
-    b"Bookings is under development. There is no working booking service or release. "
-    b"The timetable and inbox examples have been withdrawn.\n"
-    b'\nRead the [Backbar engineering handbook](https://github.com/backbar-dev/engineering) for the shared workflow. With [Induction](https://github.com/backbar-dev/cli) installed, run `backbar guide app` and `backbar guide engineering`.\n'
-)
+INVENTORY = "0ae3df6f0f0c3372ca9353cbf69223bd870afd15e1c037b126950ecff78bc9b2"
+STATEMENT = "65d2a79f525badb152168586b7461240d99bf1c67e8059c0e79cc43c45ac4a7e"
 
 
 def check(modes, readme, licence):
-    if set(modes) != FILES:
-        return "Only the guides, licence and distribution check belong on this branch."
-    if set(modes.values()) != {"100644"}:
-        return "All distribution files must be ordinary non-executable files."
-    if readme != STATEMENT:
-        return "Restore the reviewed availability statement without launch or download instructions."
+    inventory = "".join(f"{modes[name]} {name}\0" for name in sorted(modes))
+    if hashlib.sha256(inventory.encode()).hexdigest() != INVENTORY:
+        return "Review all changed distribution paths and executable modes."
+    if hashlib.sha256(readme).hexdigest() != STATEMENT:
+        return "Review the Bookings availability statement with the source distribution."
     if licence != LICENCE:
         return "Unexpected licence contents."
     return None
 
 
-def controls():
-    plain = dict.fromkeys(FILES, "100644")
-    expected = (plain, STATEMENT, LICENCE)
-    if check(*expected) is not None:
-        sys.exit("The approved distribution was refused.")
+def controls(plain, readme):
     cases = {
         "missing statement": (plain, b"# South Bay Bookings\n", LICENCE),
-        "invitation": (plain, STATEMENT + b"Try the planner.\n", LICENCE),
-        "download": (plain, STATEMENT + b"[Download](example.zip)\n", LICENCE),
-        "example": ({**plain, "examples/index.html": "100644"}, STATEMENT, LICENCE),
-        "archive": ({**plain, "example.zip": "100644"}, STATEMENT, LICENCE),
-        "executable": ({**plain, "README.md": "100755"}, STATEMENT, LICENCE),
-        "symlink": ({**plain, "README.md": "120000"}, STATEMENT, LICENCE),
-        "changed licence": (plain, STATEMENT, "changed"),
+        "invitation": (plain, readme + b"Try the planner.\n", LICENCE),
+        "download": (plain, readme + b"[Download](example.zip)\n", LICENCE),
+        "example": ({**plain, "examples/index.html": "100644"}, readme, LICENCE),
+        "archive": ({**plain, "example.zip": "100644"}, readme, LICENCE),
+        "executable": ({**plain, "README.md": "100755"}, readme, LICENCE),
+        "symlink": ({**plain, "README.md": "120000"}, readme, LICENCE),
+        "missing service": ({k: v for k, v in plain.items() if k != "cmd/server/main.go"}, readme, LICENCE),
+        "changed licence": (plain, readme, "changed"),
     }
     for name, args in cases.items():
         if check(*args) is None:
@@ -55,7 +46,6 @@ def git(*args):
 
 
 def main():
-    controls()
     head = git("rev-parse", "HEAD").decode().strip()
     modes = {}
     for entry in git("ls-tree", "-rz", head).split(b"\0"):
@@ -64,11 +54,13 @@ def main():
             modes[path.decode()] = metadata.split()[0].decode()
     if hashlib.sha256(git("show", head + ":AGENTS.md")).hexdigest() != AGENTS:
         sys.exit("Unexpected developer guide contents.")
-    error = check(modes, git("show", head + ":README.md"),
+    readme = git("show", head + ":README.md")
+    error = check(modes, readme,
                   hashlib.sha256(git("show", head + ":LICENSE")).hexdigest())
     if error:
         sys.exit(error)
-    print(f"Verified documentation-only distribution at {head}.")
+    controls(modes, readme)
+    print(f"Verified Bookings source distribution at {head}.")
 
 
 if __name__ == "__main__":

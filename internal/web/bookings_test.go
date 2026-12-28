@@ -1,0 +1,392 @@
+package web
+
+import (
+	"crypto/rand"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/backbar-dev/circuit/gateway"
+	"github.com/backbar-dev/circuit/testkit"
+	"github.com/backbar-dev/circuit/wordfilter"
+)
+
+func bookingPost(h http.Handler, path, email string, values url.Values, htmx bool) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(values.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", origin)
+	r.Header.Set(gateway.HeaderEmail, email)
+	r.Header.Set(gateway.HeaderRoles, "user")
+	if htmx {
+		r.Header.Set("HX-Request", "true")
+	}
+	r.RemoteAddr = testkit.ProxyAddress + ":40000"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func bookingValues(attempt, purpose string) url.Values {
+	return url.Values{"attempt": {attempt}, "day": {"2027-01-16"}, "session": {"Morning"}, "purpose": {purpose}}
+}
+
+func TestBookingJourneyAndOwnership(t *testing.T) {
+	h := newServer(t, Site{})
+	if w := get(h, "/bookings", "", ""); w.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous list = %d", w.Code)
+	}
+	post := func(path, email, purpose string, htmx bool) *httptest.ResponseRecorder {
+		return bookingPost(h, path, email, bookingValues(rand.Text(), purpose), htmx)
+	}
+	if w := post("/bookings", "ann@example.org", "Training", false); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/bookings#plan-1" {
+		t.Fatalf("save = %d at %q", w.Code, w.Header().Get("Location"))
+	}
+	if w := get(h, "/bookings", "ann@example.org", "user"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Training") {
+		t.Fatalf("owner list = %d %s", w.Code, w.Body.String())
+	}
+	if w := get(h, "/bookings", "bea@example.org", "user"); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "Training") {
+		t.Fatalf("another member list = %d %s", w.Code, w.Body.String())
+	}
+	if w := post("/bookings", "bea@example.org", "", true); w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "purpose") {
+		t.Fatalf("invalid htmx save = %d %s", w.Code, w.Body.String())
+	}
+	// The first ID is deterministic because this handler uses a fresh store.
+	cancel := func(email string, htmx bool) *httptest.ResponseRecorder {
+		return bookingPost(h, "/bookings/1/cancel", email, nil, htmx)
+	}
+	if w := cancel("bea@example.org", false); w.Code != http.StatusNotFound {
+		t.Fatalf("other member cancel = %d %s", w.Code, w.Body.String())
+	}
+	if w := cancel("ann@example.org", true); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Cancelled") {
+		t.Fatalf("owner cancel = %d %s", w.Code, w.Body.String())
+	}
+	if w := cancel("ann@example.org", false); w.Code != http.StatusSeeOther {
+		t.Fatalf("repeat cancel = %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestBookingPurposeHints(t *testing.T) {
+	site := nativeSite
+	site.ClubVisit = true
+	h := newServer(t, site)
+	check := func(server http.Handler, query, roles, want string) {
+		t.Helper()
+		w := get(server, "/bookings?"+query, "alex@example.org", roles)
+		if strings.Contains(w.Body.String(), "data-suggested") != (want != "") {
+			t.Errorf("wrong draft marker for %q (%s)", query, roles)
+		}
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `name="purpose" type="text" maxlength="120" required value="`+want+`"`) {
+			t.Errorf("purpose for %q (%s), status %d, want %q", query, roles, w.Code, want)
+		}
+	}
+	for _, id := range []string{"001", "006", "011", "014"} {
+		check(h, "dinghy=SBSC-DGY-"+id, "user", "Sail SBSC-DGY-"+id)
+	}
+	const one = "dinghy=SBSC-DGY-001"
+	const race = "example=regatta"
+	check(h, race, "user", "Regatta practice")
+	for _, query := range []string{"", "dinghy=SBSC-DGY-007", "dinghy=SBSC-DGY-015", "dinghy=sbsc-dgy-001", "dinghy=SBSC-TRL-001", one + "&" + one, one + "&" + race, race + "&" + race, "example=other", race + "&before=10", one + "&before=10"} {
+		check(h, query, "user", "")
+	}
+	check(h, one, "user,admin", "")
+	check(h, race, "user,admin", "")
+	site.ClubVisit = false
+	plain := newServer(t, site)
+	check(plain, one, "user", "")
+	check(plain, race, "user", "")
+}
+
+func TestBookingWordFilterRefusalPreservesDraft(t *testing.T) {
+	t.Setenv(wordfilter.Env, "on")
+	const member = "alex@example.org"
+	const purpose = `shit <b>reef & wind</b>`
+	for _, mode := range []struct {
+		name string
+		htmx bool
+	}{{"htmx", true}, {"plain", false}} {
+		t.Run(mode.name, func(t *testing.T) {
+			h := newServer(t, Site{})
+			for _, saved := range []string{"Training sail", "Safety boat"} {
+				w := bookingPost(h, "/bookings", member, bookingValues(rand.Text(), saved), false)
+				if w.Code != http.StatusSeeOther {
+					t.Fatalf("seed save = %d", w.Code)
+				}
+			}
+			attempt := rand.Text()
+			draft := bookingValues(attempt, purpose)
+			draft.Set("day", "2027-01-24")
+			draft.Set("session", "Afternoon")
+			draft.Set("before", "2")
+			w := bookingPost(h, "/bookings", member, draft, mode.htmx)
+			body := w.Body.String()
+			if w.Code != http.StatusUnprocessableEntity || w.Header().Get("Cache-Control") != "private, no-store" ||
+				w.Header().Get("HX-Replace-Url") != "" {
+				t.Fatalf("refusal = %d, headers %v", w.Code, w.Header())
+			}
+			for _, want := range []string{
+				`id="booking-history"`,
+				`id="booking-result"`,
+				`name="before" value="2"`,
+				`name="attempt" value="` + attempt + `"`,
+				wordfilter.Message,
+				"Training sail",
+			} {
+				if !strings.Contains(body, want) {
+					t.Errorf("refusal is missing %q", want)
+				}
+			}
+			if strings.Contains(body, "Safety boat") || strings.Contains(body, purpose) {
+				t.Error("refusal switched history pages or exposed unescaped draft HTML")
+			}
+			if mode.htmx {
+				if !strings.Contains(body, `id="booking-result" hx-swap-oob="outerHTML"`) || strings.Contains(body, `id="new-plan"`) {
+					t.Error("refusal did not return the out-of-band result and history fragment")
+				}
+			} else {
+				for _, want := range []string{
+					`id="new-plan"`,
+					`value="2027-01-24" selected`,
+					`value="Afternoon" required checked`,
+					`value="shit &lt;b&gt;reef &amp; wind&lt;/b&gt;"`,
+				} {
+					if !strings.Contains(body, want) {
+						t.Errorf("plain refusal is missing %q", want)
+					}
+				}
+			}
+			history := get(h, "/bookings", member, "user")
+			if history.Code != http.StatusOK || strings.Count(history.Body.String(), "Active plan") != 2 ||
+				strings.Contains(history.Body.String(), `id="plan-3"`) {
+				t.Fatal("refused draft changed saved plans")
+			}
+			draft.Set("purpose", "Reef check")
+			retry := bookingPost(h, "/bookings", member, draft, mode.htmx)
+			if mode.htmx {
+				if retry.Code != http.StatusOK || !strings.Contains(retry.Body.String(), `id="plan-3"`) ||
+					!strings.Contains(retry.Body.String(), "Reef check") {
+					t.Errorf("HTMX retry with the same attempt = %d", retry.Code)
+				}
+			} else if retry.Code != http.StatusSeeOther || retry.Header().Get("Location") != "/bookings#plan-3" {
+				t.Errorf("plain retry with the same attempt = %d, location %q", retry.Code, retry.Header().Get("Location"))
+			}
+		})
+	}
+}
+
+func TestBookingWordFilterRefusalDoesNotSwapCancellation(t *testing.T) {
+	t.Setenv(wordfilter.Env, "on")
+	h := newServer(t, Site{})
+	const member = "alex@example.org"
+	if w := bookingPost(h, "/bookings", member, bookingValues(rand.Text(), "Training sail"), false); w.Code != http.StatusSeeOther {
+		t.Fatalf("seed save = %d", w.Code)
+	}
+	w := bookingPost(h, "/bookings/1/cancel", member, url.Values{"purpose": {"shit"}}, true)
+	if w.Code != http.StatusUnprocessableEntity || w.Header().Get("Cache-Control") != "private, no-store" ||
+		w.Header().Get("HX-Reswap") != "none" || !strings.Contains(w.Body.String(), wordfilter.Message) ||
+		strings.Contains(w.Body.String(), `id="booking-result"`) {
+		t.Fatalf("cancellation refusal = %d, headers %v", w.Code, w.Header())
+	}
+	if w := get(h, "/bookings", member, "user"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Active plan") ||
+		strings.Contains(w.Body.String(), "Cancelled plan") {
+		t.Fatal("refused cancellation changed the plan")
+	}
+}
+
+func TestBookingsRenderInHarbourGlassShell(t *testing.T) {
+	site := nativeSite
+	site.Title = "South Bay Bookings"
+	site.Pack = "harbour-glass"
+	site.Native = true
+	site.Material = "glass"
+	site.Navigation = "sidebar"
+	site.Texture = "none"
+	site.States = "symbols"
+	site.Units = "plain"
+	site.Masthead = "plain"
+	h := newServer(t, site)
+	w := get(h, "/bookings", "member@example.org", "user")
+	for _, want := range []string{
+		"class=\"layout layout--pack native\"",
+		"<p class=\"bar-title\" aria-hidden=\"true\">Bookings</p>",
+		"Your <span class=\"hl\">sailing plans</span>",
+		"does not reserve a boat",
+		"Save this plan",
+	} {
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("Harbour Glass booking page does not show %q (status %d)", want, w.Code)
+		}
+	}
+}
+
+func TestBookingClubVisitHandoff(t *testing.T) {
+	const member = "alex@example.org"
+	const registerLink = `href="https://register.demo.backbar.run/assets?q=trolley" rel="noreferrer">Find a trolley`
+	const checklistLink = `href="https://southbay.backbar.run/handbook/booking-club-boats/" rel="noreferrer">Pack for the day <small>Front desk</small>`
+	const requestsLink = `href="https://requests.demo.backbar.run/requests/new?example=outing" rel="noreferrer">Ask the club`
+	site := nativeSite
+	site.Pack = "harbour-glass"
+	site.Native = true
+	check := func(w *httptest.ResponseRecorder, want int) {
+		t.Helper()
+		body := w.Body.String()
+		if w.Code != http.StatusOK || strings.Count(body, registerLink) != want || strings.Count(body, checklistLink) != want || strings.Count(body, requestsLink) != want || strings.Count(body, `aria-label="For this outing"`) != want {
+			t.Fatalf("status %d, handoff links %d/%d/%d, want %d", w.Code, strings.Count(body, registerLink), strings.Count(body, checklistLink), strings.Count(body, requestsLink), want)
+		}
+	}
+	save := func(h http.Handler, purpose string) *httptest.ResponseRecorder {
+		return bookingPost(h, "/bookings", member, bookingValues(rand.Text(), purpose), true)
+	}
+
+	check(get(newServer(t, site), "/bookings", member, "user"), 0)
+	site.ClubVisit = true
+	h := newServer(t, site)
+	page := get(h, "/bookings", member, "user")
+	check(page, 0)
+	if !strings.Contains(page.Body.String(), "Everyone can see what you enter. Use fictional details only. The demo resets every 12 hours.") || strings.Contains(page.Body.String(), "Only you can see this plan") {
+		t.Fatal("the shared sailing planner must explain who can see the plan")
+	}
+	if strings.Contains(page.Body.String(), "Personal record") || !strings.Contains(page.Body.String(), "Anyone using this demo account can see and cancel these plans.") {
+		t.Error("saved plans must make shared cancellation clear")
+	}
+	check(get(h, "/bookings", member, "user,admin"), 0)
+	check(save(h, "Training sail"), 1)
+	check(save(h, "Safety boat"), 1)
+	check(get(h, "/bookings", member, "user"), 1)
+	check(get(h, "/bookings", member, "user,admin"), 0)
+	check(bookingPost(h, "/bookings/2/cancel", member, nil, true), 1)
+	check(bookingPost(h, "/bookings/1/cancel", member, nil, true), 0)
+	check(get(h, "/bookings", member, "user"), 0)
+
+	standardSite := site
+	standardSite.ClubVisit = false
+	standard := newServer(t, standardSite)
+	check(save(standard, "Training sail"), 0)
+	check(get(standard, "/bookings", member, "user"), 0)
+}
+
+func TestBookingLostReplyAndDifferentDraft(t *testing.T) {
+	h := newServer(t, Site{})
+	const member = "alex@example.org"
+	key := func(r *httptest.ResponseRecorder, name string) string {
+		t.Helper()
+		values := regexp.MustCompile(`name="` + name + `" value="([A-Z2-7]+)"`).FindStringSubmatch(r.Body.String())
+		if len(values) != 2 {
+			t.Fatalf("missing %s in response %d", name, r.Code)
+		}
+		return values[1]
+	}
+	post := func(v url.Values) *httptest.ResponseRecorder { return bookingPost(h, "/bookings", member, v, true) }
+	attempt := key(get(h, "/bookings", member, "user"), "attempt")
+	v := bookingValues(attempt, "Safety boat")
+	for range 2 {
+		w := post(v)
+		if w.Code != http.StatusOK || key(w, "attempt") == attempt || strings.Count(w.Body.String(), "Safety boat") != 1 {
+			t.Fatalf("ambiguous save on replay, status %d", w.Code)
+		}
+	}
+	v.Set("purpose", "Junior coaching")
+	w := bookingPost(h, "/bookings", member, v, false)
+	if w.Code != 422 || !strings.Contains(w.Body.String(), `value="Junior coaching"`) || key(w, "attempt") != attempt {
+		t.Fatal("a plain conflict must retain the changed draft")
+	}
+	v.Set("separate_attempt", key(w, "separate_attempt"))
+	v.Set("separate_details", "2027-01-16/Morning/Junior coaching")
+	for range 2 {
+		w = post(v)
+		if w.Code != http.StatusOK || strings.Count(w.Body.String(), "Junior coaching") != 1 || strings.Count(w.Body.String(), "Safety boat") != 1 {
+			t.Fatalf("separate save not replayable, status %d", w.Code)
+		}
+	}
+}
+
+func TestBookingAcrossForms(t *testing.T) {
+	h := newServer(t, Site{})
+	const member = "alex@example.org"
+	post := func(v url.Values) *httptest.ResponseRecorder { return bookingPost(h, "/bookings", member, v, true) }
+	for _, purpose := range []string{"Training", "Coaching"} {
+		if w := post(bookingValues(rand.Text(), purpose)); w.Code != http.StatusOK {
+			t.Fatalf("first save = %d", w.Code)
+		}
+	}
+	v := bookingValues(rand.Text(), " Training ")
+	w := post(v)
+	if w.Code != 422 || !strings.Contains(w.Body.String(), `name="separate_attempt"`) {
+		t.Fatalf("no prompt for matching details, status %d", w.Code)
+	}
+	v.Set("separate_attempt", v.Get("attempt"))
+	v.Set("separate_details", "2027-01-16/Morning/Training")
+	v.Set("purpose", "Coaching")
+	if w := post(v); w.Code != 422 {
+		t.Fatalf("consent applied to different details, status %d", w.Code)
+	}
+	v.Set("purpose", "Training")
+	for range 2 {
+		if w := post(v); w.Code != http.StatusOK || strings.Count(w.Body.String(), "Active plan") != 3 {
+			t.Fatalf("explicit second save or replay = %d", w.Code)
+		}
+	}
+}
+
+func TestBookingCanCancelAnOlderPlan(t *testing.T) {
+	h := newServer(t, Site{})
+	const member = "alex@example.org"
+	var original url.Values
+	for i := range bookingPageSize + 1 {
+		v := bookingValues(rand.Text(), fmt.Sprintf("Sail %02d", i))
+		if i == 0 {
+			original = v
+		}
+		if w := bookingPost(h, "/bookings", member, v, false); w.Code != http.StatusSeeOther {
+			t.Fatalf("save %d = %d", i, w.Code)
+		}
+	}
+	next := "/bookings?before=2"
+	first := get(h, "/bookings", member, "user").Body.String()
+	if strings.Contains(first, "Sail 00") || !strings.Contains(first, `href="`+next+`#booking-history"`) {
+		t.Fatal("expected a bounded first page and a link to earlier plans")
+	}
+	w := get(h, next, member, "user")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "/bookings/1/cancel") {
+		t.Fatal("oldest active plan cannot be reached")
+	}
+	// A delayed retry may refer to a plan that has left the latest page.
+	retry := bookingPost(h, "/bookings", member, original, false)
+	if retry.Code != http.StatusSeeOther || retry.Header().Get("Location") != next+"#plan-1" {
+		t.Errorf("retried save points to %q, want the page containing plan 1", retry.Header().Get("Location"))
+	}
+	refresh := bookingPost(h, "/bookings", member, original, true)
+	if refresh.Code != http.StatusOK || !strings.Contains(refresh.Body.String(), `id="plan-1"`) ||
+		refresh.Header().Get("HX-Replace-Url") != next {
+		t.Error("retried save did not return its plan and history page")
+	}
+	// An error must not switch to the newest ten records underneath the draft.
+	draft := bookingValues(rand.Text(), "   ")
+	draft.Set("before", "2")
+	for _, enhanced := range []bool{false, true} {
+		failed := bookingPost(h, "/bookings", member, draft, enhanced)
+		if failed.Code != http.StatusUnprocessableEntity || !strings.Contains(failed.Body.String(), "Sail 00") ||
+			strings.Contains(failed.Body.String(), "Sail 01") || failed.Header().Get("HX-Replace-Url") != "" {
+			t.Fatalf("invalid save left the older page (HTMX %v)", enhanced)
+		}
+	}
+	v := url.Values{"before": {"2"}}
+	w = bookingPost(h, "/bookings/1/cancel", member, v, true)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Sail 00") || !strings.Contains(w.Body.String(), "Cancelled") ||
+		strings.Contains(w.Body.String(), "booking-picker") || strings.Contains(w.Body.String(), "Sail 01") {
+		t.Fatal("cancel should only refresh the current history page")
+	}
+	w = bookingPost(h, "/bookings/1/cancel", member, v, false)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != next+"#plan-1" {
+		t.Fatal("plain cancellation retry lost its place")
+	}
+	draft.Set("purpose", "Next outing")
+	saved := bookingPost(h, "/bookings", member, draft, true)
+	if saved.Code != http.StatusOK || !strings.Contains(saved.Body.String(), "Next outing") ||
+		strings.Contains(saved.Body.String(), "Sail 00") || saved.Header().Get("HX-Replace-Url") != "/bookings" {
+		t.Fatal("successful save must show the new plan and reset the history URL")
+	}
+}
