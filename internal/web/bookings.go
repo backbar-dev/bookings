@@ -88,6 +88,15 @@ func (s *Server) bookings(w http.ResponseWriter, r *http.Request) {
 // South Bay's two training fleets use numbers 001–006 and 011–014.
 var clubDinghy = regexp.MustCompile(`^SBSC-DGY-0(0[1-6]|1[1-4])$`)
 
+// The purpose stays editable. Only an exact fleet reference is a link.
+func (row bookingRow) DinghyCode() string {
+	code, ok := strings.CutPrefix(row.Purpose, "Sail ")
+	if ok && row.Status == "active" && clubDinghy.MatchString(code) {
+		return code
+	}
+	return ""
+}
+
 func bookingCursor(value string) int64 {
 	if id, err := strconv.ParseInt(value, 10, 64); err == nil && id > 0 {
 		return id

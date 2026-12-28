@@ -226,6 +226,7 @@ func TestBookingClubVisitHandoff(t *testing.T) {
 	const member = "alex@example.org"
 	const registerLink = `href="https://register.demo.backbar.run/assets?q=trolley" rel="noreferrer">Find a trolley`
 	const checklistLink = `href="https://southbay.backbar.run/handbook/booking-club-boats/" rel="noreferrer">Pack for the day <small>Front desk</small>`
+	const boat = `href="https://register.demo.backbar.run/assets/`
 	const ask = `href="https://requests.demo.backbar.run/requests/new?example=outing`
 	const morning = ask + `&amp;day=2027-01-16&amp;session=Morning" rel="noreferrer">Ask about this plan`
 	const afternoon = ask + `&amp;day=2027-01-16&amp;session=Afternoon" rel="noreferrer">Ask about this plan`
@@ -244,6 +245,7 @@ func TestBookingClubVisitHandoff(t *testing.T) {
 		for link, want := range map[string]int{
 			registerLink: shared, checklistLink: shared, `aria-label="For this outing"`: shared,
 			ask: am + pm, morning: am, afternoon: pm,
+			boat: am + pm, boat + `SBSC-DGY-001"`: am, boat + `SBSC-DGY-014"`: pm,
 		} {
 			if got := strings.Count(w.Body.String(), link); got != want {
 				t.Errorf("found %d links matching %q, want %d", got, link, want)
@@ -268,18 +270,25 @@ func TestBookingClubVisitHandoff(t *testing.T) {
 		t.Error("saved plans must make shared cancellation clear")
 	}
 	check(get(h, "/bookings", member, "user,admin"), 0, 0)
-	check(save(h, "Training sail", "Morning"), 1, 0)
-	check(save(h, "Safety boat", "Afternoon"), 1, 1)
+	check(save(h, "Sail SBSC-DGY-001", "Morning"), 1, 0)
+	check(save(h, "Sail SBSC-DGY-014", "Afternoon"), 1, 1)
 	check(get(h, "/bookings", member, "user"), 1, 1)
 	check(get(h, "/bookings", member, "user,admin"), 0, 0)
 	check(bookingPost(h, "/bookings/2/cancel", member, nil, true), 1, 0)
 	check(bookingPost(h, "/bookings/1/cancel", member, nil, true), 0, 0)
 	check(get(h, "/bookings", member, "user"), 0, 0)
 
+	for _, purpose := range []string{"Sail SBSC-DGY-001 now", "Sail SBSC-DGY-015"} {
+		result := save(h, purpose, "Morning")
+		if result.Code != http.StatusOK || !strings.Contains(result.Body.String(), purpose) || strings.Contains(result.Body.String(), boat) {
+			t.Errorf("expected %q as plain text", purpose)
+		}
+	}
+
 	standardSite := site
 	standardSite.ClubVisit = false
 	standard := newServer(t, standardSite)
-	check(save(standard, "Training sail", "Morning"), 0, 0)
+	check(save(standard, "Sail SBSC-DGY-001", "Morning"), 0, 0)
 	check(get(standard, "/bookings", member, "user"), 0, 0)
 }
 
