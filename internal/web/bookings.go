@@ -3,6 +3,7 @@ package web
 import (
 	"crypto/rand"
 	"errors"
+	"math"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -22,7 +23,8 @@ type bookingDay struct {
 
 type bookingRow struct {
 	store.Booking
-	DayLabel string
+	DayLabel     string
+	SavedReceipt bool
 }
 
 type bookingsView struct {
@@ -38,6 +40,7 @@ type bookingsView struct {
 	Separate       string
 	Notice         string
 	ResultID       int64
+	Saved          string
 	Before         int64
 	Older          int64
 	SwapResult     bool
@@ -66,6 +69,9 @@ func (s *Server) bookings(w http.ResponseWriter, r *http.Request) {
 	}
 	query := r.URL.Query()
 	v := bookingsView{Before: bookingCursor(query.Get("before"))}
+	if s.site.ClubVisit && s.site.Native && r.Header.Get("HX-Request") != "true" && len(query["saved"]) == 1 {
+		v.Saved = query.Get("saved")
+	}
 	// The fleet and race timetable can each suggest one editable field.
 	// Only a normal form submission saves a plan.
 	if s.site.ClubVisit && !query.Has("before") {
@@ -151,6 +157,9 @@ func (s *Server) addBooking(w http.ResponseWriter, r *http.Request) {
 		if b.Status == "cancelled" {
 			v.Notice = "This plan was already cancelled. It is still cancelled."
 		}
+		if s.site.ClubVisit && s.site.Native && !v.SwapResult && b.Status == "active" {
+			v.Saved = planReceipt(b)
+		}
 	}
 	s.showBookings(w, r, v)
 }
@@ -220,6 +229,19 @@ func bookingPage(before int64) string {
 	return "/bookings"
 }
 
+func planReceipt(b store.Booking) string {
+	return strconv.FormatInt(b.ID, 10) + "." + strconv.FormatInt(b.CreatedAt.UnixMilli(), 10)
+}
+
+func matchesPlanNotice(list []store.Booking, id int64, at string) bool {
+	if len(list) == 0 || list[0].ID != id {
+		return false
+	}
+	b := list[0]
+	return at == strconv.FormatInt(b.CreatedAt.UnixMilli(), 10) ||
+		(b.Status == "cancelled" && at == strconv.FormatInt(b.UpdatedAt.UnixMilli(), 10))
+}
+
 func (s *Server) showBookings(w http.ResponseWriter, r *http.Request, v bookingsView) {
 	scope, err := s.own.Visible(r.Context(), "bookings")
 	if err != nil {
@@ -239,6 +261,13 @@ func (s *Server) showBookings(w http.ResponseWriter, r *http.Request, v bookings
 		}
 		page := bookingPage(v.Before)
 		if r.Header.Get("HX-Request") != "true" {
+			if v.Saved != "" {
+				separator := "?"
+				if strings.Contains(page, "?") {
+					separator = "&"
+				}
+				page += separator + "saved=" + v.Saved
+			}
 			http.Redirect(w, r, page+"#plan-"+strconv.FormatInt(v.ResultID, 10), http.StatusSeeOther)
 			return
 		}
@@ -264,8 +293,41 @@ func (s *Server) showBookings(w http.ResponseWriter, r *http.Request, v bookings
 	if v.Attempt == "" {
 		v.Attempt = rand.Text()
 	}
+	foundReceipt := false
 	for _, b := range list {
-		v.Bookings = append(v.Bookings, bookingRow{Booking: b, DayLabel: sailingDayLabel(b.Day)})
+		match := v.Saved != "" && v.Saved == planReceipt(b)
+		foundReceipt = foundReceipt || match
+		v.Bookings = append(v.Bookings, bookingRow{
+			Booking: b, DayLabel: sailingDayLabel(b.Day),
+			SavedReceipt: match && b.Status == "active",
+		})
+	}
+	// A fresh demo can reuse a plan number. Neither a native receipt nor a
+	// mail notice should lead to someone else's replacement plan.
+	if s.site.ClubVisit && r.Method == http.MethodGet {
+		q := r.URL.Query()
+		if v.Saved != "" && !foundReceipt && !q.Has("notice") {
+			// Recheck an older receipt in the same account before changing pages.
+			rawID, _, receipt := strings.Cut(v.Saved, ".")
+			id := bookingCursor(rawID)
+			if receipt && id > 0 && id < math.MaxInt64 && v.Before != id+1 {
+				older, err := s.store.Bookings(r.Context(), scope, id+1, 1)
+				if err != nil {
+					s.fail(w, r, err)
+					return
+				}
+				if len(older) == 1 && v.Saved == planReceipt(older[0]) {
+					w.Header().Set("Cache-Control", "private, no-store")
+					http.Redirect(w, r, bookingPage(id+1)+"&saved="+v.Saved+"#plan-"+rawID, http.StatusSeeOther)
+					return
+				}
+			}
+		}
+		if (v.Saved != "" && !foundReceipt) || (q.Has("notice") && !matchesPlanNotice(list, v.Before-1, q.Get("notice"))) {
+			w.Header().Set("Cache-Control", "private, no-store")
+			s.render(w, r, http.StatusOK, "visit-ended.html", "Plan unavailable", "That plan is no longer in this account.")
+			return
+		}
 	}
 	status := http.StatusOK
 	if v.Error != "" {

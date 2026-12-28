@@ -18,7 +18,9 @@
 <script src="{{asset "js/ux.js"}}" defer></script>
 <script src="{{asset "js/vendor/htmx.min.js"}}" defer></script>
 <script src="{{asset "js/vendor/alpine-csp.min.js"}}" defer></script>
-</head>
+{{$clubMail := and .Site.ClubVisit (or (not .SignedIn) (and .Identity.Email (.Identity.HasRole "user")))}}{{if $clubMail}}
+<link rel="stylesheet" href="{{asset "club-mail.css"}}">
+<script src="{{asset "js/club-mail.js"}}" defer></script>{{end}}</head>
 {{$clubVisitor := and .SignedIn .Site.ClubVisit (.Identity.HasRole "user")}}
 <body class="layout{{if .Site.Pack}} layout--pack{{end}}{{if .Site.Native}} native{{end}}"{{if .Site.Native}} data-material="{{.Site.Material}}" data-nav="{{if $clubVisitor}}top{{else}}{{.Site.Navigation}}{{end}}" data-texture="{{.Site.Texture}}" data-states="{{.Site.States}}" data-masthead="{{.Site.Masthead}}"{{end}}>
 {{if .Site.HealthUnattested}}
@@ -52,10 +54,11 @@
   </nav>
   {{end}}
   {{if and $clubVisitor .Site.Native}}
-  <button type="button" class="club-account" popovertarget="account" aria-label="Account">
+  {{if $clubMail}}<div class="cm-tools">{{template "club-trigger" .}}{{end}}<button type="button" class="club-account" popovertarget="account" aria-label="Account">
     <svg class="i" aria-hidden="true"><use href="{{asset "icons.svg"}}#i-user"/></svg>
     <span>Account</span>
-  </button>
+  </button>{{if $clubMail}}</div>{{end}}
+  {{else if $clubMail}}<div class="cm-tools">{{template "club-trigger" .}}</div>
   {{end}}
 </header>{{if and .Site.Native .SignedIn}}
 <nav class="tabbar" aria-label="Sections"{{if $clubVisitor}} data-club-tabs{{end}}>
@@ -81,7 +84,8 @@
     <button type="button" class="button button--quiet" popovertarget="account" popovertargetaction="hide">Close</button>
   </div>
 </div>{{end}}
-<main class="page">
+{{if $clubMail}}<a class="cm-skip" href="#main">Skip to content</a>
+{{template "south-bay-reader" .}}{{end}}<main class="page"{{if $clubMail}} id="main" tabindex="-1"{{end}}>
 {{template "content" .}}
 </main>
 <footer class="footer">
@@ -91,7 +95,7 @@
   <p>{{.Site.Organisation}}. For help, you can contact <a href="mailto:{{.Site.ContactEmail}}">{{.Site.ContactEmail}}</a>.</p>
   {{end}}
   <p><a href="/privacy">Privacy</a></p>
-</footer>
+</footer>{{if $clubMail}}</div></div>{{end}}
 </body>
 </html>{{end}}
 

@@ -8,7 +8,7 @@ import sys
 # Review the inventory with git ls-tree -r --format='%(objectmode) %(path)' HEAD | LC_ALL=C sort -k2
 AGENTS = "43879df79e4cf8921a75318af97e33800d136f106309dc75abcc421723f14610"
 LICENCE = "516476e10e2fd8dea141c3f84fa4ecbe47567c51a56cbe3d90461f129b35b03d"
-INVENTORY = "0ae3df6f0f0c3372ca9353cbf69223bd870afd15e1c037b126950ecff78bc9b2"
+INVENTORY = "5dd9e4f62020e9b960531f1e16a854cd647c7de6421b7c3349e1ca6feae27c09"
 STATEMENT = "65d2a79f525badb152168586b7461240d99bf1c67e8059c0e79cc43c45ac4a7e"
 
 

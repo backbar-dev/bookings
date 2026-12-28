@@ -82,6 +82,7 @@
         <span class="booking-record-state" role="status" id="booking-state-{{.ID}}" tabindex="-1"><span aria-hidden="true">{{if eq .Status "active"}}●{{else}}○{{end}}</span> {{if eq .Status "active"}}Active plan{{else}}Cancelled plan{{end}}</span>
         <span class="booking-record-revision" id="booking-number-{{.ID}}">No. {{.ID}}</span>
       </div>
+      {{if .SavedReceipt}}<p role="status">Your plan is saved.</p>{{end}}
       <h3 id="booking-day-{{.ID}}">{{.DayLabel}}</h3>
       <p id="booking-session-{{.ID}}" class="booking-record-session">{{.Session}}</p>
       <p id="booking-purpose-{{.ID}}" class="booking-record-purpose">

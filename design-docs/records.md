@@ -13,4 +13,8 @@ A break-glass card and a device on the organisation's network name nobody, so th
 
 ## Reading across everyone's records
 
-The app's code never reads across everyone's records.
+The app's code reads every person's records in these places, for the reasons given.
+
+| Records | Reason |
+|---|---|
+| Private bookings | South Bay demo mail lists saved and cancelled plans for its two fictional accounts, without addresses or entered text |

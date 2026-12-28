@@ -69,6 +69,111 @@ func TestBookingJourneyAndOwnership(t *testing.T) {
 	}
 }
 
+func TestClubNativePlainSaveReceiptWithoutScripts(t *testing.T) {
+	const member = "alex@example.org"
+	site := nativeSite
+	site.ClubVisit = true
+	site.Native = true
+	h := newServer(t, site)
+
+	saved := bookingPost(h, "/bookings", member, bookingValues(rand.Text(), "Training sail"), false)
+	where := saved.Header().Get("Location")
+	if saved.Code != http.StatusSeeOther || !regexp.MustCompile(`^/bookings\?saved=1\.[0-9]+#plan-1$`).MatchString(where) {
+		t.Fatalf("native demo save = %d at %q", saved.Code, saved.Header().Get("Location"))
+	}
+	path, _, _ := strings.Cut(where, "#")
+	receipt := get(h, path, member, "user")
+	if receipt.Code != http.StatusOK || !strings.Contains(receipt.Body.String(), `<li id="plan-1"`) || !strings.Contains(receipt.Body.String(), `role="status">Your plan is saved.</p>`) {
+		t.Fatalf("native demo receipt is missing from the server-rendered plan: %d %s", receipt.Code, receipt.Body.String())
+	}
+	reused := get(h, "/bookings?saved=1.1", member, "user")
+	if !strings.Contains(reused.Body.String(), "That plan is no longer") || strings.Contains(reused.Body.String(), `id="plan-1"`) {
+		t.Fatal("a receipt with a different creation time opened a reused plan number")
+	}
+	fragmentOnly := get(h, "/bookings", member, "user")
+	if strings.Contains(fragmentOnly.Body.String(), `role="status">Your plan is saved.</p>`) {
+		t.Fatal("an ordinary plan link showed a save receipt without the receipt marker")
+	}
+
+	htmx := bookingPost(h, "/bookings", member, bookingValues(rand.Text(), "Another sail"), true)
+	if htmx.Code != http.StatusOK || htmx.Header().Get("Location") != "" || !strings.Contains(htmx.Body.String(), "Your plan is saved.") || strings.Contains(htmx.Body.String(), "saved=2") {
+		t.Fatalf("htmx save response changed: %d at %q: %s", htmx.Code, htmx.Header().Get("Location"), htmx.Body.String())
+	}
+
+	cancelled := bookingPost(h, "/bookings/1/cancel", member, nil, false)
+	if cancelled.Code != http.StatusSeeOther || cancelled.Header().Get("Location") != "/bookings#plan-1" {
+		t.Fatalf("cancellation redirect changed: %d at %q", cancelled.Code, cancelled.Header().Get("Location"))
+	}
+	staleReceipt := get(h, path, member, "user")
+	if strings.Contains(staleReceipt.Body.String(), `role="status">Your plan is saved.</p>`) {
+		t.Fatal("a cancelled plan showed a save receipt")
+	}
+
+	ordinary := newServer(t, nativeSite)
+	plain := bookingPost(ordinary, "/bookings", member, bookingValues(rand.Text(), "Training sail"), false)
+	if plain.Code != http.StatusSeeOther || plain.Header().Get("Location") != "/bookings#plan-1" {
+		t.Fatalf("ordinary save redirect changed: %d at %q", plain.Code, plain.Header().Get("Location"))
+	}
+}
+
+func TestClubNativeSaveReceiptFindsAnOlderPlan(t *testing.T) {
+	const member = "alex@example.org"
+	const receiptText = `role="status">Your plan is saved.</p>`
+	site := nativeSite
+	site.ClubVisit = true
+	site.Native = true
+	h := newServer(t, site)
+
+	save := func(purpose string) string {
+		t.Helper()
+		w := bookingPost(h, "/bookings", member, bookingValues(rand.Text(), purpose), false)
+		if w.Code != http.StatusSeeOther {
+			t.Fatalf("save %q: status %d", purpose, w.Code)
+		}
+		return w.Header().Get("Location")
+	}
+	original := save("First outing")
+	for i := range bookingPageSize {
+		save(fmt.Sprintf("Later outing %d", i))
+	}
+	path, _, _ := strings.Cut(original, "#")
+	marker := strings.TrimPrefix(path, "/bookings?")
+	target := "/bookings?before=2&" + marker
+	follow := func() *httptest.ResponseRecorder {
+		t.Helper()
+		w := get(h, path, member, "user")
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != target+"#plan-1" {
+			t.Fatalf("older receipt: status %d, location %q", w.Code, w.Header().Get("Location"))
+		}
+		return get(h, target, member, "user")
+	}
+
+	view := follow()
+	assertDemoResponse(t, view, http.StatusOK, `id="plan-1"`, "First outing", receiptText)
+	if strings.Contains(view.Body.String(), "Later outing") {
+		t.Fatal("the older receipt still showed the latest page")
+	}
+
+	for _, invalid := range []struct{ path, account string }{
+		{"/bookings?saved=1.1", member},
+		{path, "another-account@example.org"},
+	} {
+		view := get(h, invalid.path, invalid.account, "user")
+		assertDemoResponse(t, view, http.StatusOK, "That plan is no longer in this account.")
+		if view.Header().Get("Location") != "" || strings.Contains(view.Body.String(), "First outing") {
+			t.Fatal("an unverified receipt reached the plan")
+		}
+	}
+
+	cancelled := bookingPost(h, "/bookings/1/cancel", member, url.Values{"before": {"2"}}, false)
+	assertDemoResponse(t, cancelled, http.StatusSeeOther)
+	view = follow()
+	assertDemoResponse(t, view, http.StatusOK, `id="plan-1"`, "First outing", "Cancelled plan")
+	if strings.Contains(view.Body.String(), receiptText) {
+		t.Fatal("an older cancelled plan showed a save receipt")
+	}
+}
+
 func TestBookingPurposeHints(t *testing.T) {
 	site := nativeSite
 	site.ClubVisit = true
