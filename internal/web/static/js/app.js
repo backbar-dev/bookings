@@ -14,11 +14,15 @@ document.addEventListener("alpine:init", () => {
   const isVisitReset = xhr => xhr?.status === 409 &&
     xhr.getResponseHeader("HX-Redirect") === "/bookings?visit=ended";
 
-  // Listen for navigation only while the form has unsaved changes.
+  // A draft and a cancellation can be outstanding at the same time.
   const warnBeforeLeaving = event => {
     event.preventDefault();
     event.returnValue = true;
   };
+
+  // A separate listener keeps settling a write from clearing the draft guard.
+  const warnPendingWrite = event => warnBeforeLeaving(event);
+  const finishWrite = () => window.removeEventListener("beforeunload", warnPendingWrite);
 
   // htmx replaces the history on success. Keep the draft outside the swap
   // and keep an unsuccessful cancellation beside the plan it concerns.
@@ -26,15 +30,23 @@ document.addEventListener("alpine:init", () => {
     // History links have no native disabled state. Keep the fields editable
     // while htmx disables every action that would replace the same history.
     pending: false,
-    started() { this.pending = true; },
+    started(event) {
+      this.pending = true;
+      if (event.detail.elt.matches("form")) {
+        window.addEventListener("beforeunload", warnPendingWrite);
+      }
+    },
+    destroy() { finishWrite(); },
     leaveEndedVisit(event) {
       // The reset response establishes that the old draft cannot be saved.
       // Let htmx navigate before its redirect encounters the draft warning.
       if (isVisitReset(event.detail.xhr)) {
+        finishWrite();
         window.removeEventListener("beforeunload", warnBeforeLeaving);
       }
     },
     updated(event) {
+      finishWrite();
       this.pending = false;
       const { requestConfig, successful, xhr } = event.detail;
       if (isVisitReset(xhr)) return;

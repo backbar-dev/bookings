@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/backbar-dev/circuit/backbar"
+	"github.com/backbar-dev/circuit/frame"
 	"github.com/backbar-dev/circuit/gateway"
 	"github.com/backbar-dev/circuit/testkit"
 
@@ -113,6 +114,70 @@ func TestAdminLinkOnlyForAdmins(t *testing.T) {
 	}
 	if !strings.Contains(get(h, "/bookings", "a@example.org", "user,admin").Body.String(), `href="/admin"`) {
 		t.Error("a group member does not see the admin link")
+	}
+}
+
+func TestClubNavigationAfterSwitchingAccounts(t *testing.T) {
+	site := nativeSite
+	site.ClubVisit = true
+	h := newServer(t, site)
+	for _, roles := range []string{"user", "user,admin"} {
+		w := get(h, "/bookings", "visitor@example.org", roles)
+		for _, link := range []string{">Front desk</a>", ">Bookings</a>", ">Register</a>", ">Requests</a>", "Check race times"} {
+			if !strings.Contains(w.Body.String(), link) {
+				t.Errorf("%s lacks %s", roles, link)
+			}
+		}
+		if strings.Contains(w.Body.String(), `href="/admin"`) {
+			t.Errorf("%s links to the setup example", roles)
+		}
+	}
+}
+
+func TestPlannerDemoSwitch(t *testing.T) {
+	const rd = "https%3A%2F%2Fstarter.example.org%2Fbookings"
+	t.Setenv(frame.EnvAncestor, "")
+	t.Setenv(frame.EnvBuiltURL, "")
+	t.Setenv(frame.EnvSwitchAdminRole, "")
+	t.Setenv(frame.EnvSwitchURL, "https://demo.example.com/demo/switch?rd="+rd)
+	cfg, err := frame.FromEnv(origin, "bookings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := nativeSite
+	site.ClubVisit = true
+	demo := testServer(t, site)
+	demo.demoSwitch = cfg
+	disabled := newServer(t, site)
+	ordinary := testServer(t, nativeSite)
+	ordinary.demoSwitch = cfg
+	for _, tc := range []struct{ roles, name, target, label string }{
+		{"user", "Member", "admin", "Switch to administrator"},
+		{"user,admin", "Administrator", "member", "Switch to member"},
+	} {
+		const email = "sailor@example.org"
+		w := get(demo.Handler(), "/bookings?example=regatta", email, tc.roles)
+		body := w.Body.String()
+		if w.Code != http.StatusOK || strings.Count(body, `class="demo-switch"`) != 1 {
+			t.Fatalf("%s: want one switch on planner, status %d", tc.roles, w.Code)
+		}
+		for _, want := range []string{
+			"<strong>" + tc.name + "</strong>", ">" + tc.name + " plans</h2>",
+			`href="https://demo.example.com/demo/switch?as=` + tc.target + `&amp;rd=` + rd + `">` + tc.label + `</a>`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: missing %q", tc.roles, want)
+			}
+		}
+		for _, h := range []http.Handler{disabled, ordinary.Handler()} {
+			w := get(h, "/bookings", email, tc.roles)
+			if w.Code != http.StatusOK || strings.Contains(w.Body.String(), "demo-switch") || !strings.Contains(w.Body.String(), ">Saved plans</h2>") {
+				t.Errorf("unconfigured or non-club planner changed for %s", tc.roles)
+			}
+		}
+	}
+	if strings.Contains(get(demo.Handler(), "/bookings", "", "").Body.String(), "demo-switch") {
+		t.Error("anonymous response included a switch")
 	}
 }
 

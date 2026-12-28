@@ -269,7 +269,7 @@
 .native .booking-heading .page-head { margin-bottom: 0; }
 .native .booking-heading h1 { margin-bottom: .35rem; color: var(--booking-ink); }
 .native .booking-heading .hl { padding-inline: .12em; border-radius: .16em; background: #dcecf1; color: var(--booking-teal-deep); transform: none; }
-.native .booking-intro { max-width: 68ch; margin-top: .35rem; color: var(--booking-muted); line-height: 1.4; }
+.native .booking-intro { text-wrap: pretty; max-width: 68ch; margin-top: .35rem; color: var(--booking-muted); line-height: 1.4; }
 /* The phone masthead already says South Bay Bookings. Keep the page
    title in the shell for layouts where it fits. */
 @media (max-width: 420px) {
@@ -615,7 +615,27 @@
   column-gap: clamp(1.25rem, 3vw, 2rem);
   max-width: none;
 }
-.native .booking-heading > .booking-kicker { grid-column: 1; grid-row: 1; }
+.native .booking-heading > .booking-kicker,
+.native .booking-heading > .booking-visitor { grid-column: 1; grid-row: 1; }
+.native .booking-visitor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: .75rem;
+  margin: 0;
+  font-size: .875rem;
+  color: var(--booking-muted);
+}
+.native .booking-visitor strong { min-inline-size: 7rem; }
+.native .booking-visitor .demo-switch {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  min-inline-size: min(10rem, 100%);
+  color: var(--booking-teal-deep);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
 .native .booking-heading > .page-head { grid-column: 1; grid-row: 2; }
 .native .booking-heading > .booking-intro { grid-column: 1; grid-row: 3; }
 .native .booking-harbour-vignette {

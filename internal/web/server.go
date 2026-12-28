@@ -14,6 +14,7 @@ import (
 
 	"github.com/backbar-dev/circuit/access"
 	"github.com/backbar-dev/circuit/assets"
+	"github.com/backbar-dev/circuit/frame"
 	"github.com/backbar-dev/circuit/gateway"
 	"github.com/backbar-dev/circuit/jobs"
 	"github.com/backbar-dev/circuit/mail"
@@ -51,6 +52,8 @@ type Deps struct {
 	// kind's handler in New, before the app starts (see docs/RECIPES.md).
 	Jobs *jobs.Queue
 	Site Site
+	// DemoSwitch supplies just the account link. The planner stays a standalone page.
+	DemoSwitch frame.Config
 }
 
 // Server holds what the handlers share.
@@ -59,15 +62,16 @@ type Server struct {
 	store *store.Store
 	// own checks which records a person may reach within a page, under
 	// circuit.records in backbar.yaml (see docs/RECIPES.md).
-	own     *ownership.Policy
-	log     *slog.Logger
-	http    *http.Client
-	mail    mail.Sender
-	members *gateway.MembersClient
-	static  *assets.Set
-	brand   *assets.Set
-	pages   *pages
-	site    Site
+	own        *ownership.Policy
+	log        *slog.Logger
+	http       *http.Client
+	mail       mail.Sender
+	members    *gateway.MembersClient
+	static     *assets.Set
+	brand      *assets.Set
+	pages      *pages
+	demoSwitch frame.Config
+	site       Site
 	// zone is the app's time zone, TIME_ZONE: dates and times are shown
 	// in it and read in it (see "Dates, times and time zones" in
 	// docs/RECIPES.md).
@@ -149,7 +153,7 @@ func New(d Deps) (*Server, error) {
 		}
 	}
 	s := &Server{cfg: d.Config, store: d.Store, log: d.Log, http: d.HTTP, mail: d.Mail, members: d.Members,
-		static: static, brand: brandSet, site: d.Site, zone: d.Config.Zone}
+		static: static, brand: brandSet, site: d.Site, zone: d.Config.Zone, demoSwitch: d.DemoSwitch}
 	if s.zone == nil {
 		s.zone = time.UTC
 	}

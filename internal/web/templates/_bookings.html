@@ -55,7 +55,7 @@
     <label><input type="checkbox"{{if ne .Data.Attempt .Data.Separate}} required{{end}} aria-describedby="plan-match" name="separate_attempt" value="{{.Data.Separate}}"> {{if eq .Data.Attempt .Data.Separate}}Save another copy{{else}}Save as a separate plan{{end}}</label>
   {{end}}
   <span id="booking-notice" role="status"{{if .Data.Notice}} data-receipt{{end}}>{{.Data.Notice}}</span>
-  <span class="booking-private-note">{{if not .Site.ClubVisit}}Only your account can see this plan. {{end}}It does not reserve a boat.</span>
+  <span class="booking-private-note">{{if .Site.ClubVisit}}Saving a plan does not reserve a boat.{{else}}Only your account can see this plan. It does not reserve a boat.{{end}}</span>
 </div>
 {{end}}
 
@@ -70,11 +70,10 @@
   {{if .Data.Before}}<input type="hidden" form="new-plan" name="before" value="{{.Data.Before}}">{{end}}
   <div class="booking-card-heading">
     {{if not .Site.ClubVisit}}<p class="booking-eyebrow">Personal record</p>{{end}}
-    <h2 id="booking-history-title" tabindex="-1">Saved plans</h2>
+    <h2 id="booking-history-title" tabindex="-1">{{if .SwitchLink}}{{if .Identity.HasRole .Site.AdminRole}}Administrator{{else}}Member{{end}} plans{{else}}Saved plans{{end}}</h2>
     {{if .Site.ClubVisit}}<p class="booking-intro">Anyone using this demo account can see and cancel these plans.</p>{{end}}
   </div>
   {{if .Data.Bookings}}
-  {{$member := and .Site.ClubVisit (not (.Identity.HasRole .Site.AdminRole))}}
   {{$hasActive := false}}
   <ol class="booking-records">
     {{range .Data.Bookings}}
@@ -86,13 +85,13 @@
       <h3 id="booking-day-{{.ID}}">{{.DayLabel}}</h3>
       <p id="booking-session-{{.ID}}" class="booking-record-session">{{.Session}}</p>
       <p id="booking-purpose-{{.ID}}" class="booking-record-purpose">
-        {{- with and $member .DinghyCode -}}
+        {{- with and $.Site.ClubVisit .DinghyCode -}}
           Sail <a href="https://register.demo.backbar.run/assets/{{.}}" rel="noreferrer" aria-label="View {{.}} in Register" x-bind:inert="pending">{{.}}</a>
         {{- else -}}{{.Purpose}}{{- end -}}
       </p>
       {{if eq .Status "active"}}
       {{$hasActive = true}}
-      {{if $member}}
+      {{if $.Site.ClubVisit}}
       <div class="booking-options">
         <a aria-describedby="booking-day-{{.ID}} booking-session-{{.ID}} booking-purpose-{{.ID}}" x-bind:inert="pending"
            href="https://requests.demo.backbar.run/requests/new?example=outing&amp;day={{.Day}}&amp;session={{.Session}}" rel="noreferrer">Ask about this plan{{template "icon-arrow"}}</a>
@@ -103,12 +102,12 @@
         <button type="submit" class="button booking-cancel-button" aria-controls="booking-state-{{.ID}}"
                 aria-describedby="booking-number-{{.ID}} booking-day-{{.ID}} booking-session-{{.ID}} booking-purpose-{{.ID}}">Cancel this plan</button>
       </form>
-      {{if $member}}</div>{{end}}
+      {{if $.Site.ClubVisit}}</div>{{end}}
       {{end}}
     </li>
     {{end}}
   </ol>
-  {{if and $hasActive $member}}
+  {{if and $hasActive $.Site.ClubVisit}}
   <nav class="sailing-guide" aria-label="For this outing">
     <a href="https://register.demo.backbar.run/assets?q=trolley" rel="noreferrer">Find a trolley <small>Register</small>{{template "icon-arrow"}}</a>
     <a href="https://southbay.backbar.run/handbook/booking-club-boats/" rel="noreferrer">Pack for the day <small>Front desk</small>{{template "icon-arrow"}}</a>

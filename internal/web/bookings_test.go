@@ -92,8 +92,8 @@ func TestBookingPurposeHints(t *testing.T) {
 	for _, query := range []string{"", "dinghy=SBSC-DGY-007", "dinghy=SBSC-DGY-015", "dinghy=sbsc-dgy-001", "dinghy=SBSC-TRL-001", one + "&" + one, one + "&" + race, race + "&" + race, "example=other", race + "&before=10", one + "&before=10"} {
 		check(h, query, "user", "")
 	}
-	check(h, one, "user,admin", "")
-	check(h, race, "user,admin", "")
+	check(h, one, "user,admin", "Sail SBSC-DGY-001")
+	check(h, race, "user,admin", "Regatta practice")
 	site.ClubVisit = false
 	plain := newServer(t, site)
 	check(plain, one, "user", "")
@@ -273,7 +273,7 @@ func TestBookingClubVisitHandoff(t *testing.T) {
 	check(save(h, "Sail SBSC-DGY-001", "Morning"), 1, 0)
 	check(save(h, "Sail SBSC-DGY-014", "Afternoon"), 1, 1)
 	check(get(h, "/bookings", member, "user"), 1, 1)
-	check(get(h, "/bookings", member, "user,admin"), 0, 0)
+	check(get(h, "/bookings", member, "user,admin"), 1, 1)
 	check(bookingPost(h, "/bookings/2/cancel", member, nil, true), 1, 0)
 	check(bookingPost(h, "/bookings/1/cancel", member, nil, true), 0, 0)
 	check(get(h, "/bookings", member, "user"), 0, 0)

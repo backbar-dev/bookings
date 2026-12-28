@@ -28,6 +28,7 @@ import (
 
 	"github.com/backbar-dev/circuit/declaration"
 	"github.com/backbar-dev/circuit/egress"
+	"github.com/backbar-dev/circuit/frame"
 	"github.com/backbar-dev/circuit/gateway"
 	"github.com/backbar-dev/circuit/lifecycle"
 	"github.com/backbar-dev/circuit/mail"
@@ -183,6 +184,14 @@ func main() {
 	if err != nil {
 		fatal(err)
 	}
+	// Only the shared club planner offers a change of demo account.
+	var demoSwitch frame.Config
+	if cfg.PublicURL == config.DemoURL && os.Getenv(frame.EnvSwitchURL) != "" {
+		demoSwitch, err = frame.FromEnv(cfg.PublicURL, m.Name)
+		if err != nil {
+			fatal(err)
+		}
+	}
 	site.AuthURL = cfg.AuthURL
 	for _, w := range cfg.Warnings() {
 		log.Warn(w)
@@ -236,14 +245,15 @@ func main() {
 		fatal(err)
 	}
 	srv, err := web.New(web.Deps{
-		Members: membersClient,
-		Config:  cfg,
-		Store:   st,
-		Jobs:    queue,
-		Log:     log,
-		HTTP:    egress.New(m.Hosts()),
-		Mail:    mailer(cfg, log),
-		Site:    site,
+		Members:    membersClient,
+		Config:     cfg,
+		Store:      st,
+		Jobs:       queue,
+		Log:        log,
+		HTTP:       egress.New(m.Hosts()),
+		Mail:       mailer(cfg, log),
+		Site:       site,
+		DemoSwitch: demoSwitch,
 	})
 	if err != nil {
 		fatal(err)
