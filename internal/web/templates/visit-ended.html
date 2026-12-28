@@ -1,8 +1,13 @@
 {{define "content"}}
 <div class="page-head page-head--error">
   <div>
+    {{if .Data}}
+    <h1>{{.Data}}</h1>
+    <p class="lede">The demo may have reset since this link was created.</p>
+    {{else}}
     <h1>The club demo has restarted</h1>
     <p class="lede">Your change was not saved.</p>
+    {{end}}
     <p class="actions"><a class="button button--primary" href="/bookings">Open the current sailing planner{{template "icon-arrow"}}</a></p>
   </div>
 </div>

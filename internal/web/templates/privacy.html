@@ -4,6 +4,7 @@
 <p>{{.Site.Title}} holds no personal information. The sign-in service records who signs in and when, as it does for every app on this server.</p>
 {{else if eq .Site.DataClass "personal"}}
 <p>{{if .Site.ClubVisit}}Everyone can see what you enter. Use fictional details only. The demo resets every 12 hours. Each demo account has its own list of plans. Anyone using that account can view and cancel them.{{else}}Please use fictional details here. This demo keeps your sailing date, session, purpose, status and changes under your account. Only your account can open these plans in the app.{{end}} Saving a plan does not reserve a boat.</p>
+{{if .Site.ClubVisit}}<p>Anyone can read Club mail without signing in. It shows activity times and the session, sailing date and plan reference. It leaves out addresses and anything you type.</p>{{end}}
 <h2>Where your plans are kept</h2>
 <p>{{if .Site.ClubVisit}}Your plan is saved only in this app. If you choose “Ask about this plan”, Requests gets only the day and session. If you follow the boat link, Register gets only the equipment code. This app sends no email.{{else}}This app stores plans in its own database. It does not send them by email or to another service.{{end}}</p>
 <h2>Keeping or removing your plans</h2>
