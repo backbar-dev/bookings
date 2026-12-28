@@ -30,8 +30,8 @@
   // A copy-link button beside each heading that has an id.
   if (main && navigator.clipboard) {
     for (const h of main.querySelectorAll("h2[id], h3[id]")) {
-      // A dialog's title has an id for aria-labelledby, not for linking.
-      if (h.closest("dialog")) continue;
+      // History rows move between pages. Their IDs label actions, like dialog titles.
+      if (h.closest("dialog, #booking-history")) continue;
       const b = document.createElement("button");
       b.type = "button";
       b.className = "copy-link";

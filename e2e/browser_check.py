@@ -348,7 +348,7 @@ def check_bookings_form(browser):
             problems.append(f"Retry-After {delay} moved the controls")
 
     submit.click()
-    expect(notice).to_have_text("Your plan is saved.")
+    expect(notice).to_contain_text("Your plan is saved.")
     expect(page.locator("#booking-history")).to_contain_text(marker)
     if "Active plan" not in page.locator("#booking-history").inner_text():
         problems.append("the owner-facing success state does not show an active saved plan")
@@ -358,6 +358,11 @@ def check_bookings_form(browser):
         problems.append("the saved plan reused the same attempt")
     if page.url != BASE + "/bookings":
         problems.append(f"htmx did not handle the save; the page moved to {page.url}")
+
+    if positions() != original:
+        problems.append("the receipt moved the save controls")
+    notice.get_by_role("link", name=re.compile("^View plan ")).click()
+    expect(page.locator(".booking-record:target")).to_contain_text(marker)
 
     if page.is_visible(".tabbar"):
         page.click('.tabbar [popovertarget="account"]')
