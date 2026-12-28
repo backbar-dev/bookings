@@ -74,6 +74,7 @@
     {{if .Site.ClubVisit}}<p class="booking-intro">Anyone using this demo account can see and cancel these plans.</p>{{end}}
   </div>
   {{if .Data.Bookings}}
+  {{$member := and .Site.ClubVisit (not (.Identity.HasRole .Site.AdminRole))}}
   {{$hasActive := false}}
   <ol class="booking-records">
     {{range .Data.Bookings}}
@@ -87,21 +88,26 @@
       <p id="booking-purpose-{{.ID}}" class="booking-record-purpose">{{.Purpose}}</p>
       {{if eq .Status "active"}}
       {{$hasActive = true}}
+      {{if $member}}
+      <div class="booking-options">
+        <a aria-describedby="booking-day-{{.ID}} booking-session-{{.ID}} booking-purpose-{{.ID}}" x-bind:inert="pending"
+           href="https://requests.demo.backbar.run/requests/new?example=outing&amp;day={{.Day}}&amp;session={{.Session}}" rel="noreferrer">Ask about this plan{{template "icon-arrow"}}</a>
+      {{end}}
       <form class="booking-cancel" method="post" action="/bookings/{{.ID}}/cancel" hx-post="/bookings/{{.ID}}/cancel" hx-target="#booking-history" hx-swap="outerHTML" hx-sync="#bookings:drop">
         {{if $.Data.Before}}<input type="hidden" name="before" value="{{$.Data.Before}}">{{end}}{{if $.Data.DemoGeneration}}
         <input type="hidden" name="demo_generation" value="{{$.Data.DemoGeneration}}">{{end}}
         <button type="submit" class="button booking-cancel-button" aria-controls="booking-state-{{.ID}}"
                 aria-describedby="booking-number-{{.ID}} booking-day-{{.ID}} booking-session-{{.ID}} booking-purpose-{{.ID}}">Cancel this plan</button>
       </form>
+      {{if $member}}</div>{{end}}
       {{end}}
     </li>
     {{end}}
   </ol>
-  {{if and $hasActive $.Site.ClubVisit (not ($.Identity.HasRole $.Site.AdminRole))}}
+  {{if and $hasActive $member}}
   <nav class="sailing-guide" aria-label="For this outing">
     <a href="https://register.demo.backbar.run/assets?q=trolley" rel="noreferrer">Find a trolley <small>Register</small>{{template "icon-arrow"}}</a>
     <a href="https://southbay.backbar.run/handbook/booking-club-boats/" rel="noreferrer">Pack for the day <small>Front desk</small>{{template "icon-arrow"}}</a>
-    <a href="https://requests.demo.backbar.run/requests/new?example=outing" rel="noreferrer">Ask the club <small>Requests</small>{{template "icon-arrow"}}</a>
   </nav>
   {{end}}
   {{else if .Data.Before}}

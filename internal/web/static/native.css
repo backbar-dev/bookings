@@ -382,7 +382,18 @@
 .native .booking-record-purpose { margin: .4rem 0 0; color: var(--booking-muted); overflow-wrap: anywhere; }
 .native .booking-record--cancelled { background: var(--brand-ground); }
 .native .booking-record--cancelled .booking-record-state { color: var(--booking-muted); }
-.native .booking-cancel { margin-top: .75rem; }
+.native .booking-cancel, .native .booking-options { margin-top: .75rem; }
+.native .booking-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+}
+.native .booking-options a { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.85rem; font-weight: 650; }
+.native .booking-options a svg { width: 1.15rem; height: 1.15rem; flex: none; }
+.native .booking-options .booking-cancel { margin: 0; }
+.native .booking-options .booking-cancel-button { min-inline-size: 0; }
 .native .booking-cancel-button {
   min-inline-size: min(100%, 13rem);
   scroll-margin-block: .75rem;

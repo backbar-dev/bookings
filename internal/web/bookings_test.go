@@ -226,46 +226,61 @@ func TestBookingClubVisitHandoff(t *testing.T) {
 	const member = "alex@example.org"
 	const registerLink = `href="https://register.demo.backbar.run/assets?q=trolley" rel="noreferrer">Find a trolley`
 	const checklistLink = `href="https://southbay.backbar.run/handbook/booking-club-boats/" rel="noreferrer">Pack for the day <small>Front desk</small>`
-	const requestsLink = `href="https://requests.demo.backbar.run/requests/new?example=outing" rel="noreferrer">Ask the club`
+	const ask = `href="https://requests.demo.backbar.run/requests/new?example=outing`
+	const morning = ask + `&amp;day=2027-01-16&amp;session=Morning" rel="noreferrer">Ask about this plan`
+	const afternoon = ask + `&amp;day=2027-01-16&amp;session=Afternoon" rel="noreferrer">Ask about this plan`
 	site := nativeSite
 	site.Pack = "harbour-glass"
 	site.Native = true
-	check := func(w *httptest.ResponseRecorder, want int) {
+	check := func(w *httptest.ResponseRecorder, am, pm int) {
 		t.Helper()
-		body := w.Body.String()
-		if w.Code != http.StatusOK || strings.Count(body, registerLink) != want || strings.Count(body, checklistLink) != want || strings.Count(body, requestsLink) != want || strings.Count(body, `aria-label="For this outing"`) != want {
-			t.Fatalf("status %d, handoff links %d/%d/%d, want %d", w.Code, strings.Count(body, registerLink), strings.Count(body, checklistLink), strings.Count(body, requestsLink), want)
+		if w.Code != http.StatusOK {
+			t.Fatalf("booking page returned %d", w.Code)
+		}
+		shared := 0
+		if am+pm > 0 {
+			shared = 1
+		}
+		for link, want := range map[string]int{
+			registerLink: shared, checklistLink: shared, `aria-label="For this outing"`: shared,
+			ask: am + pm, morning: am, afternoon: pm,
+		} {
+			if got := strings.Count(w.Body.String(), link); got != want {
+				t.Errorf("found %d links matching %q, want %d", got, link, want)
+			}
 		}
 	}
-	save := func(h http.Handler, purpose string) *httptest.ResponseRecorder {
-		return bookingPost(h, "/bookings", member, bookingValues(rand.Text(), purpose), true)
+	save := func(h http.Handler, purpose, session string) *httptest.ResponseRecorder {
+		values := bookingValues(rand.Text(), purpose)
+		values.Set("session", session)
+		return bookingPost(h, "/bookings", member, values, true)
 	}
 
-	check(get(newServer(t, site), "/bookings", member, "user"), 0)
+	check(get(newServer(t, site), "/bookings", member, "user"), 0, 0)
 	site.ClubVisit = true
 	h := newServer(t, site)
 	page := get(h, "/bookings", member, "user")
-	check(page, 0)
+	check(page, 0, 0)
 	if !strings.Contains(page.Body.String(), "Everyone can see what you enter. Use fictional details only. The demo resets every 12 hours.") || strings.Contains(page.Body.String(), "Only you can see this plan") {
 		t.Fatal("the shared sailing planner must explain who can see the plan")
 	}
 	if strings.Contains(page.Body.String(), "Personal record") || !strings.Contains(page.Body.String(), "Anyone using this demo account can see and cancel these plans.") {
 		t.Error("saved plans must make shared cancellation clear")
 	}
-	check(get(h, "/bookings", member, "user,admin"), 0)
-	check(save(h, "Training sail"), 1)
-	check(save(h, "Safety boat"), 1)
-	check(get(h, "/bookings", member, "user"), 1)
-	check(get(h, "/bookings", member, "user,admin"), 0)
-	check(bookingPost(h, "/bookings/2/cancel", member, nil, true), 1)
-	check(bookingPost(h, "/bookings/1/cancel", member, nil, true), 0)
-	check(get(h, "/bookings", member, "user"), 0)
+	check(get(h, "/bookings", member, "user,admin"), 0, 0)
+	check(save(h, "Training sail", "Morning"), 1, 0)
+	check(save(h, "Safety boat", "Afternoon"), 1, 1)
+	check(get(h, "/bookings", member, "user"), 1, 1)
+	check(get(h, "/bookings", member, "user,admin"), 0, 0)
+	check(bookingPost(h, "/bookings/2/cancel", member, nil, true), 1, 0)
+	check(bookingPost(h, "/bookings/1/cancel", member, nil, true), 0, 0)
+	check(get(h, "/bookings", member, "user"), 0, 0)
 
 	standardSite := site
 	standardSite.ClubVisit = false
 	standard := newServer(t, standardSite)
-	check(save(standard, "Training sail"), 0)
-	check(get(standard, "/bookings", member, "user"), 0)
+	check(save(standard, "Training sail", "Morning"), 0, 0)
+	check(get(standard, "/bookings", member, "user"), 0, 0)
 }
 
 func TestBookingLostReplyAndDifferentDraft(t *testing.T) {
