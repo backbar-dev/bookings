@@ -1,11 +1,14 @@
 package web
 
 import (
+	"crypto/rand"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/backbar-dev/circuit/testkit"
 
@@ -88,26 +91,62 @@ func TestClubMailRoute(t *testing.T) {
 
 	// The public shell has no account. Only a signed visit to the app
 	// itself can select one of the two fictional inboxes.
-	for _, want := range []string{"", "member", "admin"} {
-		r := httptest.NewRequest(http.MethodHead, config.DemoURL+"/bookings", nil)
-		r.Header.Set("X-Club-Inbox", "1")
-		if want != "" {
-			id := testkit.Identity{Email: want + "@example.com", Roles: []string{"user"}}
-			if want == "admin" {
-				id.Roles = append(id.Roles, AdminRole)
-			}
-			id.Sign(r)
+	home := request(demo, http.MethodGet, config.DemoURL+"/")
+	if home.Code != http.StatusOK || !strings.Contains(home.Body.String(), `id="cm-drawer"`) ||
+		!strings.Contains(home.Body.String(), `class="cm-start" href="/bookings"`) || strings.Contains(home.Body.String(), `data-account=`) {
+		t.Fatalf("public page should offer the app link without selecting an inbox (HTTP %d)", home.Code)
+	}
+	member := testkit.Identity{Email: "member@example.com", Roles: []string{"user"}}
+	admin := testkit.Identity{Email: "admin@example.com", Roles: []string{"user", AdminRole}}
+	other := testkit.Identity{Email: "other@example.com"}
+	for _, tc := range []struct {
+		id                   testkit.Identity
+		method, header, want string
+	}{
+		{testkit.Identity{}, http.MethodHead, "1", ""},
+		{member, http.MethodHead, "1", "member"},
+		{admin, http.MethodHead, "1", "admin"},
+		{other, http.MethodHead, "1", ""},
+		{member, http.MethodGet, "1", ""},
+		{member, http.MethodHead, "", ""},
+		{member, http.MethodHead, "true", ""},
+	} {
+		r := httptest.NewRequest(tc.method, config.DemoURL+"/bookings", nil)
+		if tc.header != "" {
+			r.Header.Set("X-Club-Inbox", tc.header)
+		}
+		if tc.id.Email != "" {
+			tc.id.Sign(r)
 			signer.Sign(r)
 		}
 		response := httptest.NewRecorder()
 		demo.ServeHTTP(response, r)
-		if got := response.Header().Get("X-Club-Inbox"); got != want {
-			t.Fatalf("selected inbox %q, want %q (status %d)", got, want, response.Code)
+		if got := response.Header().Get("X-Club-Inbox"); got != tc.want {
+			t.Fatalf("%s with marker %q and roles %v selected %q, want %q", tc.method, tc.header, tc.id.Roles, got, tc.want)
 		}
-		if want != "" && (response.Code != http.StatusNoContent || response.Header().Get("Cache-Control") != "private, no-store" || response.Body.Len() != 0) {
-			t.Fatalf("expected a private, empty HEAD for %s, got %d", want, response.Code)
+		if tc.id.Email == member.Email && tc.want == "" && response.Code != http.StatusOK {
+			t.Fatalf("%s with marker %q did not serve the normal page: %d", tc.method, tc.header, response.Code)
+		}
+		if tc.want != "" && (response.Code != http.StatusNoContent || response.Header().Get("Cache-Control") != "private, no-store" || response.Body.Len() != 0) {
+			t.Fatalf("expected a private, empty HEAD for %s, got %d", tc.want, response.Code)
 		}
 	}
+}
+
+func TestClubMailClearsAfterCancellation(t *testing.T) {
+	testkit.SkipInMutationRun(t)
+	club, _ := newDemoDataset(t, visitA)
+	member := testkit.Identity{Email: "member@example.com", Roles: []string{"user"}}
+	form := bookingValues(rand.Text(), "Morning practice")
+	form.Set("demo_generation", visitA)
+	assertDemoResponse(t, club.request(member, http.MethodPost, "/bookings", form, nil), http.StatusSeeOther)
+	read := func() *httptest.ResponseRecorder {
+		return club.request(testkit.Identity{}, http.MethodGet, "/club-mail.json", nil, nil)
+	}
+	assertDemoResponse(t, read(), http.StatusOK, `"kind":"saved"`)
+	cancel := url.Values{"demo_generation": {visitA}}
+	assertDemoResponse(t, club.request(member, http.MethodPost, "/bookings/1/cancel", cancel, nil), http.StatusSeeOther)
+	assertDemoResponse(t, read(), http.StatusOK, `"kind":"cancelled"`)
 }
 
 func checkMailReset(t *testing.T, s *Server, reset func()) {
@@ -123,7 +162,10 @@ func checkMailReset(t *testing.T, s *Server, reset func()) {
 		t.Fatal("expected a populated inbox before reset")
 	}
 	deadline := s.clubInbox.until
-	if next := get(); next.Body.String() != first.Body.String() || s.clubInbox.until != deadline || deadline.IsZero() {
+	if left := time.Until(deadline); left <= 0 || left > 5*time.Second {
+		t.Fatalf("expected a warm result for at most five seconds, got %v", left)
+	}
+	if next := get(); next.Body.String() != first.Body.String() || s.clubInbox.until != deadline {
 		t.Fatal("second read did not reuse the current answer")
 	}
 	reset()
