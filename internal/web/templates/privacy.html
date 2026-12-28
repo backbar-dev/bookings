@@ -3,11 +3,11 @@
 {{if eq .Site.DataClass "none"}}
 <p>{{.Site.Title}} holds no personal information. The sign-in service records who signs in and when, as it does for every app on this server.</p>
 {{else if eq .Site.DataClass "personal"}}
-<p>{{if .Site.ClubVisit}}Everyone can see what you enter. Use fictional details only. The demo resets every 12 hours. Anyone using the same demo account can view and cancel its plans.{{else}}Please use fictional details here. This demo keeps your sailing date, session, purpose, status and changes under your account. Only your account can open these plans in the app.{{end}} Saving a plan does not reserve a boat.</p>
+<p>{{if .Site.ClubVisit}}Everyone can see what you enter. Use fictional details only. The demo resets every 12 hours. Each demo account has its own list of plans. Anyone using that account can view and cancel them.{{else}}Please use fictional details here. This demo keeps your sailing date, session, purpose, status and changes under your account. Only your account can open these plans in the app.{{end}} Saving a plan does not reserve a boat.</p>
 <h2>Where your plans are kept</h2>
 <p>{{if .Site.ClubVisit}}Your plan is saved only in this app. If you choose “Ask about this plan”, Requests gets only the day and session. If you follow the boat link, Register gets only the equipment code. This app sends no email.{{else}}This app stores plans in its own database. It does not send them by email or to another service.{{end}}</p>
 <h2>Keeping or removing your plans</h2>
-<p>{{if .Site.ClubVisit}}Cancelled plans stay in the shared history until the next reset. Earlier copies may stay in backups until they expire.{{else}}Cancelled plans stay in your history. We have not set a retention period, backup schedule or deletion process for this trial.{{end}}</p>
+<p>{{if .Site.ClubVisit}}Cancelled plans stay in the account’s history until the next reset. Earlier copies may stay in backups until they expire.{{else}}Cancelled plans stay in your history. We have not set a retention period, backup schedule or deletion process for this trial.{{end}}</p>
 {{end}}
 {{if not .Site.ClubVisit}}<p>If you have a question about your information, you can contact <a href="mailto:{{.Site.ContactEmail}}">{{.Site.ContactEmail}}</a>.</p>{{end}}
 {{end}}

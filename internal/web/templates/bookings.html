@@ -2,11 +2,16 @@
 <section class="booking-planner" aria-labelledby="booking-page-title">
   <div class="booking-shell">
     <header class="booking-heading">
-      <p class="booking-kicker">South Bay · Half-day sessions</p>
+      {{if .SwitchLink}}
+      <p class="booking-visitor">
+        <strong>{{if .Identity.HasRole .Site.AdminRole}}Administrator{{else}}Member{{end}}</strong>
+        {{.SwitchLink}}
+      </p>
+      {{else}}<p class="booking-kicker">South Bay · Half-day sessions</p>{{end}}
       <div class="page-head">
         <div>
           <h1 id="booking-page-title">{{if .Site.ClubVisit}}Plan <span class="hl">a sail</span>{{else}}Your <span class="hl">sailing plans</span>{{end}}</h1>
-          {{if and .Site.ClubVisit (not (.Identity.HasRole .Site.AdminRole))}}
+          {{if .Site.ClubVisit}}
           <p class="lede"><a href="https://southbay.backbar.run/racing/regatta-2027/" rel="noreferrer">Check race times</a></p>
           {{else}}<p class="lede">Choose a morning or afternoon on the water.</p>{{end}}
         </div>

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/backbar-dev/circuit/gateway"
 	"github.com/backbar-dev/circuit/ownership"
 	"github.com/backbar-dev/circuit/wordfilter"
 
@@ -70,17 +69,15 @@ func (s *Server) bookings(w http.ResponseWriter, r *http.Request) {
 	// The fleet and race timetable can each suggest one editable field.
 	// Only a normal form submission saves a plan.
 	if s.site.ClubVisit && !query.Has("before") {
-		if member, ok := gateway.From(r.Context()); ok && !member.HasRole(s.site.AdminRole) {
-			codes, examples := query["dinghy"], query["example"]
-			switch {
-			case len(codes) == 1 && len(examples) == 0 && clubDinghy.MatchString(codes[0]):
-				v.Purpose = "Sail " + codes[0]
-			case len(examples) == 1 && len(codes) == 0 && examples[0] == "regatta":
-				// The shared demo offers two rolling weekends, not race entries.
-				v.Purpose = "Regatta practice"
-			}
-			v.Suggested = v.Purpose != ""
+		codes, examples := query["dinghy"], query["example"]
+		switch {
+		case len(codes) == 1 && len(examples) == 0 && clubDinghy.MatchString(codes[0]):
+			v.Purpose = "Sail " + codes[0]
+		case len(examples) == 1 && len(codes) == 0 && examples[0] == "regatta":
+			// The shared demo offers two rolling weekends, not race entries.
+			v.Purpose = "Regatta practice"
 		}
+		v.Suggested = v.Purpose != ""
 	}
 	s.showBookings(w, r, v)
 }
