@@ -42,6 +42,7 @@ def sign_in(page, identity):
     page.fill("input[name=email]", email)
     page.fill("input[name=roles]", roles)
     page.click("form button")
+    page.wait_for_url(BASE + "/")
 
 
 def check_bookings_without_javascript(browser):
@@ -50,7 +51,6 @@ def check_bookings_without_javascript(browser):
     ctx = browser.new_context(viewport={"width": 320, "height": 800}, java_script_enabled=False)
     page = ctx.new_page()
     sign_in(page, "staff@example.org|user")
-    page.wait_for_load_state("networkidle")
     resp = page.goto(BASE + "/bookings")
     if resp is None or resp.status != 200:
         problems.append(f"/bookings without JavaScript answered {resp.status if resp else 'none'}")
@@ -68,7 +68,7 @@ def check_bookings_without_javascript(browser):
         page.locator(".booking-session").filter(has_text="Morning").click()
         page.fill('input[name="purpose"]', marker)
         form.get_by_role("button", name="Save this plan", exact=True).click()
-        page.wait_for_load_state("networkidle")
+        page.wait_for_url(BASE + "/bookings#plan-*")
         saved = re.fullmatch(re.escape(BASE) + r"/bookings#(plan-[1-9][0-9]*)", page.url)
         if not saved or marker not in page.locator("#booking-history #" + saved[1]).inner_text():
             problems.append(f"the no-JavaScript form did not return to the saved plan at {page.url}")
@@ -123,13 +123,12 @@ def main():
                 page = ctx.new_page()
                 if identity:
                     sign_in(page, identity)
-                    page.wait_for_load_state("networkidle")
                 seen = []
                 page.on("console", lambda m: seen.append(f"console {m.type}: {m.text}") if m.type in ("error", "warning") else None)
                 page.on("pageerror", lambda e: seen.append(f"page error: {e}"))
                 page.on("requestfailed", lambda r: seen.append(f"request failed: {r.url} ({r.failure})"))
                 resp = page.goto(BASE + path)
-                page.wait_for_load_state("networkidle")
+                page.evaluate("document.fonts.ready")
                 want = REFUSED.get((path, identity), 200)
                 if resp is None or resp.status != want:
                     seen.append(f"status {resp.status if resp else 'none'}")
@@ -168,7 +167,7 @@ def check_wide_table(browser):
     ctx = browser.new_context(viewport={"width": 390, "height": 900})
     page = ctx.new_page()
     page.goto(BASE + "/elements")
-    page.wait_for_load_state("networkidle")
+    page.evaluate("document.fonts.ready")
     widened = page.evaluate(
         """() => {
             const table = document.querySelector('.table-wrap table');
@@ -273,7 +272,6 @@ def check_bookings_form(browser):
     errors = []
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     sign_in(page, "staff@example.org|user")
-    page.wait_for_load_state("networkidle")
     page.goto(BASE + "/bookings")
     # The desktop width probe replaces the work area and removes the
     # sidebar. Keep it separate from the signed-in form and menu.
