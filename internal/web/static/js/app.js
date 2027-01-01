@@ -179,3 +179,22 @@ document.addEventListener("alpine:init", () => {
     cancel() { this.$refs.dialog.close(); },
   }));
 });
+
+// The link snapshot works without scripts. A successful Club mail read
+// replaces it in either direction, including on a return through history.
+// The same review link stays in place. Register checks every choice again.
+document.addEventListener("club:sessions", ({detail}) => {
+  const guidance = document.getElementById("session-guidance");
+  if (!guidance) return;
+  const taken = new Set(detail);
+  let allTaken = true;
+  for (const option of document.querySelectorAll(".reservation-sessions a")) {
+    const held = taken.has(option.href);
+    if (!held) allTaken = false;
+    if (option.classList.contains("reservation-taken") === held) continue;
+    option.classList.toggle("reservation-taken", held);
+    option.querySelector("small").textContent = held ? "Taken · Recheck" : option.dataset.hours;
+    option.setAttribute("aria-label", (held ? "Taken · Recheck " : "Check ") + option.dataset.when);
+  }
+  guidance.textContent = allTaken ? "All sessions are taken." : "Register checks the time again before you confirm.";
+});

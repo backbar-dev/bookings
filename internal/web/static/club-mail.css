@@ -158,10 +158,19 @@ html:has(#cm-drawer[open]) { overflow: hidden; }
   .masthead .cm-tools { display: flex; gap: .3rem; align-items: center; justify-content: end; margin-left: auto; flex: none; }
   .native .cm-tools .club-account { margin-inline-start: 0; min-width: 44px; }
   #cm-launch {
+    position: relative;
     display: inline-flex; gap: .4rem; align-items: center; justify-content: center;
     cursor: pointer; background: transparent; border: 0; color: inherit; padding: .25rem;
     min-height: 44px; min-width: 44px; border-radius: .4rem;
     font: 650 .875rem/1.2 var(--brand-font-body, system-ui); white-space: nowrap;
+  }
+  #cm-launch[data-sessions]::after {
+    content: attr(data-sessions);
+    position: absolute; inset-block-start: 0; inset-inline-end: -.15rem;
+    display: grid; place-items: center; box-sizing: border-box;
+    min-width: 1rem; height: 1rem; padding-inline: .2rem; border-radius: 1rem;
+    color: #fff; background: #b9311d;
+    font: 700 .7rem/1 system-ui, sans-serif; font-variant-numeric: tabular-nums;
   }
   @media (hover: hover) {
     #cm-launch:hover { background: color-mix(in srgb, currentColor 9%, transparent); }

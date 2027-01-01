@@ -63,7 +63,7 @@
       key: [app, item.record, item.kind, item.comment || "", item.at].join("/"),
       app, url, subject: item.subject, text: item.body, account: item.account,
       source: apps[app] + (item.sample ? " · Example" : ""),
-      at: item.at, record: item.record, sailing
+      at: item.at, record: item.record, sailing, sample: item.sample
     };
   }
 
@@ -151,33 +151,85 @@
     return li;
   }
 
+  // The date on a reservation is the sailing time. Keep newly observed
+  // slots ahead of earlier ones across the trip to Register and back.
+  // Only public slot keys for the current calendar go into this tab.
+  function calendar(messages) {
+    const sessions = messages.filter(item => item.sailing);
+    const key = "south-bay-sessions";
+    let known = [];
+    try {
+      known = sessionStorage.getItem(key)?.split("|") || [];
+    } catch { /* Storage is optional. */ }
+    sessions.sort((a, b) => known.indexOf(a.record) - known.indexOf(b.record) || a.at - b.at);
+    const order = sessions.map(item => item.record);
+    try {
+      if (order.length) sessionStorage.setItem(key, order.join("|"));
+      else sessionStorage.removeItem(key);
+    } catch { /* Sailing times still work without storage. */ }
+
+    // Never use remembered keys as availability. Only a validated
+    // Register response can update a picker or the reservation count.
+    document.dispatchEvent(new CustomEvent("club:sessions", {detail: sessions.map(item => item.url)}));
+    showReservationCount(order.length);
+    return order;
+  }
+
+  function showReservationCount(total) {
+    if (!launch) return;
+    if (total) {
+      launch.dataset.sessions = String(total);
+      launch.setAttribute("aria-description", total === 1 ?
+        "1 upcoming club reservation" : total + " upcoming club reservations");
+    } else {
+      delete launch.dataset.sessions;
+      launch.removeAttribute("aria-description");
+    }
+  }
+
   let previous = [];
   async function refresh() {
     const account = body.dataset.account;
     if (account !== "member" && account !== "admin") return;
-    // On a phone, wait until the reader actually opens Club mail.
-    // Without dialog support the ordinary details pane remains usable.
-    if (drawer.contains(body) && !drawer.open) return;
+    // While the phone drawer is closed only the public calendar is
+    // needed. Leave the other two feeds until the visitor opens mail.
+    const calendarOnly = drawer.contains(body) && !drawer.open;
     pending?.abort();
     const request = new AbortController();
     pending = request;
     const timer = setTimeout(() => request.abort(), 4500);
-    if (!previous.length) status.textContent = "Opening inbox…";
-    const sources = Object.keys(apps);
-    const replies = await Promise.allSettled(sources.map(app => read(app, account, request.signal)));
+    if (!calendarOnly && !previous.length) status.textContent = "Opening inbox…";
+    const sources = calendarOnly ? ["register"] : Object.keys(apps);
+    let order;
+    const replies = await Promise.allSettled(sources.map(async app => {
+      const items = await read(app, account, request.signal);
+      if (request.signal.aborted) throw new Error("Club mail request expired");
+      if (app === "register" && pending === request) order = calendar(items);
+      return items;
+    }));
     clearTimeout(timer);
     if (pending !== request) return;
     pending = null;
+    if (!order) {
+      showReservationCount(0);
+      order = [];
+    }
+    if (calendarOnly) return;
     const messages = [], missing = [];
     replies.forEach((reply, i) => {
       if (reply.status === "fulfilled") messages.push(...reply.value);
       else missing.push(apps[sources[i]]);
     });
-    // Pin the session just confirmed in Register. Other upcoming sessions
-    // follow recent mail in sailing order, never as future delivery times.
+    // Lead with the receipt or the newest observed session. Keep actual
+    // account activity visible even when the club has a full calendar.
     const selected = document.querySelector("#reservation-receipt[data-reserved]")?.dataset.reserved;
-    const rank = item => !item.sailing ? 1 : item.record === selected ? 0 : 2;
-    messages.sort((a, b) => rank(a) - rank(b) || (a.sailing ? a.at - b.at : b.at - a.at));
+    const first = order.includes(selected) ? selected : order[0];
+    function rank(item) {
+      if (item.sailing) return item.record === first ? 0 : 2;
+      return item.sample ? 3 : 1;
+    }
+    messages.sort((a, b) => rank(a) - rank(b) ||
+      (a.sailing ? order.indexOf(a.record) - order.indexOf(b.record) : b.at - a.at));
     const keys = messages.map(item => item.key);
     // A temporarily missing source says nothing about an open message.
     const offline = active && missing.includes(apps[note.dataset.app]);
@@ -195,7 +247,7 @@
     }
     if (lost) showList(note.contains(document.activeElement));
     count.textContent = String(messages.length);
-    count.hidden = missing.length === sources.length;
+    count.hidden = missing.length > 0;
     if (!missing.length && document.activeElement === retry) {
       (list.querySelector(".cm-pick") || status).focus({preventScroll: true});
     }
@@ -269,6 +321,7 @@
     showList(false);
     status.textContent = "";
     count.hidden = retry.hidden = true;
+    showReservationCount(0);
   }
   window.addEventListener("pagehide", () => {
     pending?.abort();
