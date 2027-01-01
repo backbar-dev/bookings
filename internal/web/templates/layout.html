@@ -14,10 +14,10 @@
 <link rel="stylesheet" href="{{brand "brand.css"}}">
 {{if not .Site.Native}}<link rel="stylesheet" href="{{asset "app.css"}}">{{else}}<link rel="stylesheet" href="{{asset "native.min.css"}}">
 <script src="{{asset "js/native.js"}}" defer></script>{{end}}
-<script src="{{asset "js/app.js"}}" defer></script>
+{{if or .SignedIn (ne .Path "/") (not .Site.ClubVisit)}}<script src="{{asset "js/app.js"}}" defer></script>
 <script src="{{asset "js/ux.js"}}" defer></script>
 <script src="{{asset "js/vendor/htmx.min.js"}}" defer></script>
-<script src="{{asset "js/vendor/alpine-csp.min.js"}}" defer></script>
+<script src="{{asset "js/vendor/alpine-csp.min.js"}}" defer></script>{{end}}
 {{$clubMail := and .Site.ClubVisit (or (not .SignedIn) (and .Identity.Email (.Identity.HasRole "user")))}}{{if $clubMail}}
 <link rel="stylesheet" href="{{asset "club-mail.css"}}">
 <script src="{{asset "js/club-mail.js"}}" defer></script>{{end}}</head>

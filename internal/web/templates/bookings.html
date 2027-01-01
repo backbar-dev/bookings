@@ -17,18 +17,7 @@
         </div>
       </div>
       {{if and .Site.Native (eq .Site.Pack "harbour-glass")}}
-      <svg class="booking-harbour-vignette" viewBox="0 0 320 144" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
-        <rect class="map-water" x=".75" y=".75" width="318.5" height="142.5" rx="15"/>
-        <path class="map-land" d="M1 1h318v24c-22 3-34 16-47 31-12 15-25 22-45 19-16-2-29-14-48-14-22 0-37 15-56 27-23 14-42 17-64 7C40 86 22 78 1 82z"/>
-        <path class="map-contour" d="M2 17c42 9 66-1 103 2 30 2 40 13 64 12 32-1 52-20 87-21 25-1 42 7 62 3M2 35c32 8 59 2 84 5 28 3 44 15 67 14 30-1 44-18 69-20 29-2 49 5 76-2M4 54c25 8 46 8 67 10 29 3 42 17 65 18 25 1 40-14 58-19"/>
-        <path class="map-shore" d="M1 82c21-4 39 4 57 13 22 10 41 7 64-7 19-12 34-27 56-27 19 0 32 12 48 14 20 3 33-4 45-19 13-15 25-28 47-31"/>
-        <path class="map-pier" d="M197 73v45m0-30h38m-38 15h29m-29 15h42m-42-31h20m-7 31v12m15-12v12"/>
-        <path class="map-wave" d="M21 105c12-5 23-5 35 0s23 5 35 0 23-5 35 0m-105 19c13-5 26-5 39 0s26 5 39 0 26-5 39 0m102-8c10-4 20-4 30 0s20 4 30 0"/>
-        <g class="map-boat">
-          <path d="M78 105h47l-7 9H88z"/>
-          <path d="M102 72v33m0-29 19 24h-19m0-15-14 15h14"/>
-        </g>
-      </svg>
+      {{template "south-bay-harbour"}}
       {{end}}
       <p class="booking-intro">{{if .Site.ClubVisit}}Everyone can see what you enter. Use fictional details only. The demo resets every 12 hours.{{else}}This is a club demonstration. Please use fictional details only.{{end}}</p>
     </header>
