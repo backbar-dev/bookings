@@ -34,6 +34,12 @@
         return "https://bookings.demo.backbar.run/bookings?before=" + (n + 1) + "&notice=" + item.at + "#plan-" + record;
       }
     }
+    if (app === "register" && kind === "reserved" && item.account === "club") {
+      // A public calendar key, never a private cancellation ID or a supplied URL.
+      const slot = /^(SBSC-DGY-0(?:0[1-6]|1[1-4]))\/(\d{4}-\d{2}-\d{2})\/(Morning|Afternoon)$/.exec(record);
+      if (!slot) return;
+      return "https://register.demo.backbar.run/reservations?dinghy=" + slot[1] + "&day=" + slot[2] + "&session=" + slot[3];
+    }
     if (!id.test(record)) return;
     if (app === "register") {
       if (kind === "loan" || kind === "returned") return "https://register.demo.backbar.run/loans/" + record;
@@ -48,7 +54,8 @@
 
   function message(app, item) {
     const url = item && destination(app, item);
-    if (!url || !["member", "admin"].includes(item.account) ||
+    const sailing = app === "register" && item?.kind === "reserved";
+    if (!url || (sailing ? item.account !== "club" : !["member", "admin"].includes(item.account)) ||
         typeof item.subject !== "string" || !item.subject.trim() || item.subject.length > 200 ||
         typeof item.body !== "string" || !item.body.trim() || item.body.length > 600 ||
         typeof item.sample !== "boolean" || item.at <= 0 || item.at > 8640000000000000) throw new Error("Invalid club notice");
@@ -56,27 +63,33 @@
       key: [app, item.record, item.kind, item.comment || "", item.at].join("/"),
       app, url, subject: item.subject, text: item.body, account: item.account,
       source: apps[app] + (item.sample ? " · Example" : ""),
-      at: item.at, record: item.record
+      at: item.at, record: item.record, sailing
     };
   }
 
   async function read(app, account, signal) {
     const response = await fetch("/club-mail/" + app, {
       credentials: "omit", redirect: "error", mode: "same-origin", cache: "no-store",
+      headers: app === "register" ? {"X-Club-Sessions": "1"} : {},
       referrerPolicy: "no-referrer", signal
     });
     if (response.status !== 200 || !/^application\/json(?:;|$)/i.test(response.headers.get("content-type") || "")) {
       throw new Error("No club mail");
     }
     const items = await response.json();
-    if (!Array.isArray(items) || items.length > 20) throw new Error("Invalid mail list");
-    return items.map(item => message(app, item)).filter(item => item.account === account);
+    // Register can include the public calendar (ten boats, eight sessions)
+    // alongside the same twenty activity messages. Older servers omit it.
+    if (!Array.isArray(items) || items.length > (app === "register" ? 100 : 20)) throw new Error("Invalid mail list");
+    const messages = items.map(item => message(app, item));
+    const slots = messages.filter(item => item.sailing).length;
+    if (slots > 80 || messages.length - slots > 20) throw new Error("Invalid mail list");
+    return messages.filter(item => item.sailing || item.account === account);
   }
 
   let active, origin, position = 0, pending;
   function stamp(el, item) {
     el.dateTime = new Date(item.at).toISOString();
-    el.textContent = date.format(item.at);
+    el.textContent = (item.sailing ? "Sails " : "") + date.format(item.at);
   }
   function show(item, button) {
     active = item.key;
@@ -160,7 +173,11 @@
       if (reply.status === "fulfilled") messages.push(...reply.value);
       else missing.push(apps[sources[i]]);
     });
-    messages.sort((a, b) => b.at - a.at);
+    // Pin the session just confirmed in Register. Other upcoming sessions
+    // follow recent mail in sailing order, never as future delivery times.
+    const selected = document.querySelector("#reservation-receipt[data-reserved]")?.dataset.reserved;
+    const rank = item => !item.sailing ? 1 : item.record === selected ? 0 : 2;
+    messages.sort((a, b) => rank(a) - rank(b) || (a.sailing ? a.at - b.at : b.at - a.at));
     const keys = messages.map(item => item.key);
     // A temporarily missing source says nothing about an open message.
     const offline = active && missing.includes(apps[note.dataset.app]);

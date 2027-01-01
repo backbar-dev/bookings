@@ -2,7 +2,7 @@
 <div class="page-head page-head--display">
   <div>
     <h1>{{.Site.Title}}</h1>
-    <p class="lede">{{if .Site.ClubVisit}}Plan a sail or choose a dinghy and reserve a weekend session in Register.{{else}}Plan a morning or afternoon on the water. This demo saves your plans without reserving a boat.{{end}}</p>
+    <p class="lede">{{if .Site.ClubVisit}}Save a sailing plan without a boat, or choose a dinghy and reserve a weekend session in Register.{{else}}Plan a morning or afternoon on the water. This demo saves your plans without reserving a boat.{{end}}</p>
     <p class="actions"><a class="button button--primary" href="/bookings">Open the sailing planner{{template "icon-arrow"}}</a></p>
   </div>
   {{if and .Site.Native (eq .Site.Pack "harbour-glass")}}{{template "south-bay-harbour"}}{{else}}{{template "shapes-wide" "shapes--large"}}{{end}}

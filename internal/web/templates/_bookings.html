@@ -86,8 +86,9 @@
       <h3 id="booking-day-{{.ID}}">{{.DayLabel}}</h3>
       <p id="booking-session-{{.ID}}" class="booking-record-session">{{.Session}}</p>
       <p id="booking-purpose-{{.ID}}" class="booking-record-purpose">
+        {{$name := .DinghyName}}
         {{- with and $.Site.ClubVisit .DinghyCode -}}
-          Sail <a href="https://register.demo.backbar.run/assets/{{.}}" rel="noreferrer" aria-label="View {{.}} in Register" x-bind:inert="pending">{{.}}</a>
+          Sail <a href="https://register.demo.backbar.run/assets/{{.}}" rel="noreferrer" x-bind:inert="pending">{{$name}}</a>
         {{- else -}}{{.Purpose}}{{- end -}}
       </p>
       {{if eq .Status "active"}}

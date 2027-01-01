@@ -150,12 +150,22 @@ func TestDemoDinghyHandoffOffersRegisterReservations(t *testing.T) {
 		}
 		seen[key] = true
 	}
+	// Follow the same link with its first choice now taken. Keep the
+	// recheck in place and send only the three checked values to Register.
+	first := links[0]
+	snapshot := strings.ReplaceAll(first[1], "-", "") + first[2][:1]
+	again := s.request(demoMember, http.MethodGet, "/bookings?dinghy=SBSC-DGY-011&taken="+snapshot, nil, nil)
+	assertDemoResponse(t, again, http.StatusOK, "Two-person training dinghy 1", "<small>Taken · Recheck</small>", first[0], `aria-label="Taken · Recheck `+first[2])
+	if strings.Contains(again.Body.String(), "taken=") {
+		t.Fatal("the snapshot was sent back to Register")
+	}
 }
 
 func TestDemoDinghyHandoffIgnoresUntrustedQuery(t *testing.T) {
 	s, _ := newDemoDataset(t, visitA)
 	for _, path := range []string{
 		"/bookings?dinghy=SBSC-DGY-999",
+		"/bookings?dinghy=SBSC-DGY-011&taken=20270102M&notice=foreign",
 		"/bookings?dinghy=SBSC-DGY-011&dinghy=SBSC-DGY-011",
 		"/bookings?dinghy=SBSC-DGY-011&day=2045-11-08",
 		"/bookings?dinghy=SBSC-DGY-011&saved=foreign",
@@ -175,6 +185,29 @@ func TestDemoDinghyHandoffIgnoresUntrustedQuery(t *testing.T) {
 
 	example := s.request(demoMember, http.MethodGet, "/bookings?example=regatta", nil, nil)
 	assertDemoResponse(t, example, http.StatusOK, `id="new-plan"`, `value="Regatta practice"`)
+}
+
+func TestSnapshotOnlyMarksOfferedTimesInOrder(t *testing.T) {
+	days := func() []reservationDay {
+		return []reservationDay{
+			{Value: "2027-01-02", Sessions: []reservationSession{{Value: "Morning"}, {Value: "Afternoon"}}},
+			{Value: "2027-01-03", Sessions: []reservationSession{{Value: "Morning"}, {Value: "Afternoon"}}},
+		}
+	}
+	for _, value := range []string{"", "20270230M", "20270102X", "20270102A-20270102M", "20270102M-20270102M", "20270102M-20270109A", "20270102M-", "20270102%4D", "20270102M&taken=20270102A"} {
+		got := days()
+		if markTakenSessions(got, value) || got[0].Sessions[0].Taken || got[0].Sessions[1].Taken {
+			t.Errorf("part of an invalid snapshot disabled a time: %q", value)
+		}
+	}
+	got := days()
+	if markTakenSessions(got, "20270102M-20270102A-20270103A") ||
+		!got[0].Sessions[0].Taken || !got[0].Sessions[1].Taken || got[1].Sessions[0].Taken || !got[1].Sessions[1].Taken {
+		t.Fatalf("wrong sessions: %+v", got)
+	}
+	if !markTakenSessions(days(), "20270102M-20270102A-20270103M-20270103A") {
+		t.Fatal("did not recognise a fully booked fortnight")
+	}
 }
 
 func TestUpcomingReservationDaysUseMelbourneWindow(t *testing.T) {
