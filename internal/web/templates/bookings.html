@@ -37,7 +37,7 @@
           <h2>Choose a day and session</h2>
         </div>
         <p class="reservation-dinghy">
-          {{if .Data.ReservationAllTaken}}All sessions are taken.{{else if .Data.ReservationDays}}Register checks the time again before you confirm.{{end}}
+          {{if .Data.ReservationDays}}<span id="session-guidance">{{if .Data.ReservationAllTaken}}All sessions are taken.{{else}}Register checks the time again before you confirm.{{end}}</span>{{end}}
           <a hx-boost="false" rel="noreferrer" href="https://register.demo.backbar.run/assets?category=dinghy&amp;status=Available">Choose another dinghy</a>
         </p>
         {{if .Data.ReservationDays}}
@@ -49,6 +49,7 @@
             <div class="reservation-sessions">
               {{range $day.Sessions}}
               <a class="reservation-option{{if .Taken}} reservation-taken{{end}}" hx-boost="false" rel="noreferrer"
+                 data-hours="{{.Label}}" data-when="{{.Value}} on {{$day.Label}}, {{.Label}}"
                  aria-label="{{if .Taken}}Taken · Recheck{{else}}Check{{end}} {{.Value}} on {{$day.Label}}, {{.Label}}"
                  href="https://register.demo.backbar.run/reservations?dinghy={{$.Data.ReservationDinghy}}&amp;day={{$day.Value}}&amp;session={{.Value}}">
                 <strong>{{.Value}}</strong><small>{{if .Taken}}Taken · Recheck{{else}}{{.Label}}{{end}}</small>

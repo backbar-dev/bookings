@@ -152,12 +152,14 @@ func TestDemoDinghyHandoffOffersRegisterReservations(t *testing.T) {
 		}
 		seen[key] = true
 	}
+	// The same key opens Register before and after a calendar refresh.
+	assertDemoResponse(t, page, http.StatusOK, `id="session-guidance"`, `data-when="`+links[0][2]+` on `)
 	// Follow the same link with its first choice now taken. Keep the
 	// recheck in place and send only the three checked values to Register.
 	first := links[0]
 	snapshot := strings.ReplaceAll(first[1], "-", "") + first[2][:1]
 	again := s.request(demoMember, http.MethodGet, "/bookings?dinghy=SBSC-DGY-011&taken="+snapshot, nil, nil)
-	assertDemoResponse(t, again, http.StatusOK, "Two-person training dinghy 1", "<small>Taken · Recheck</small>", first[0], `aria-label="Taken · Recheck `+first[2])
+	assertDemoResponse(t, again, http.StatusOK, "Two-person training dinghy 1", "<small>Taken · Recheck</small>", `data-hours="`, first[0], `aria-label="Taken · Recheck `+first[2])
 	if strings.Contains(again.Body.String(), "taken=") {
 		t.Fatal("the snapshot was sent back to Register")
 	}

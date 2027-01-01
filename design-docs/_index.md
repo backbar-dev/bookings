@@ -18,9 +18,18 @@ result even if that plan has since been cancelled.
 
 In the shared demo, the time picker opens from a boat in Register. The
 link identifies the boat and can mark sessions taken when the list was
-loaded. Each time links back with the boat, local date and session.
+loaded. A signed-in visit refreshes those marks from Register’s public
+calendar in Club mail, including when returning through browser history.
+A failed read leaves the original choices available for a recheck.
+Each time links back with the boat, local date and session.
 Register checks availability again and handles reservation and cancellation.
 The picker never saves a sailing plan. Use fictional details only.
+
+On a phone the envelope counts upcoming club reservations. The inbox
+puts the selected session or the newest one seen in this tab above the
+examples. The tab can remember the current public boat, day and session
+keys for ordering only. It stores no names, messages or cancellation keys.
+Without tab storage, reservations appear in sailing order.
 
 ## Who does what
 
