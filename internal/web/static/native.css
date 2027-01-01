@@ -247,12 +247,12 @@
 /* Harbour Glass booking planner. Keep the wider layout local to this page;
    the picker and account history collapse to one readable column on phones. */
 .native .booking-planner {
-  --booking-ink: #17384b;
-  --booking-muted: #526c7a;
-  --booking-teal: #12677b;
-  --booking-teal-deep: #104d63;
-  --booking-wash: #eaf3f6;
-  --booking-line: #bfd3db;
+  --booking-ink: #123247;
+  --booking-muted: #4b6878;
+  --booking-teal: #08788a;
+  --booking-teal-deep: #0a4c63;
+  --booking-wash: #e8f3f6;
+  --booking-line: #b8d0d9;
   --booking-paper: #fff;
   color: var(--booking-ink);
 }
@@ -304,11 +304,11 @@
 .native .booking-session {
   display: grid;
   grid-template-columns: 1.2rem minmax(0, 1fr);
-  min-height: 3.75rem;
+  min-height: 4rem;
   align-items: center;
   gap: .75rem;
   margin: var(--space-2) 0 0;
-  padding: .55rem .75rem;
+  padding: .65rem .8rem;
   border: 1px solid #bfd3db;
   border-radius: var(--radius-m);
   background: #fff;
@@ -316,11 +316,15 @@
   transition: border-color var(--brand-dur-fast) var(--brand-ease-std), background-color var(--brand-dur-fast) var(--brand-ease-std);
 }
 .native .booking-session:hover { border-color: var(--booking-teal); }
-.native .booking-session:has(input:checked) { border-color: var(--booking-teal); background: #eef6f7; box-shadow: inset 3px 0 var(--booking-teal); }
+.native .booking-session:has(input:checked) {
+  border-color: var(--booking-teal);
+  background: linear-gradient(105deg, #e2f1f4 0%, #f2f8f9 100%);
+  box-shadow: inset 4px 0 var(--booking-teal), 0 2px 8px rgb(18 70 88 / .08);
+}
 .native .booking-session:focus-within { outline: 3px solid color-mix(in srgb, var(--booking-teal) 28%, transparent); outline-offset: 2px; }
 .native .booking-session input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--booking-teal); }
 .native .booking-session-copy { display: grid; gap: .1rem; }
-.native .booking-session-copy strong { color: var(--booking-ink); }
+.native .booking-session-copy strong { color: var(--booking-ink); font-size: 1.03em; }
 .native .booking-session-copy > span { color: var(--booking-muted); font-size: var(--text-sm); }
 .native .sailing-guide {
   margin-top: var(--space-3);
@@ -350,9 +354,9 @@
   flex: 8 1 15rem;
   display: grid;
   align-content: center;
-  /* Allow two lines and the optional copy choice without moving Save. */
-  min-block-size: calc(2lh + 2.75rem + 1rem);
-  padding: .5rem .7rem;
+  min-block-size: 2.85rem;
+  padding: .55rem .75rem;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
   border-left: 3px solid var(--booking-teal);
   background: var(--booking-wash);
   color: var(--booking-teal-deep);
@@ -615,7 +619,7 @@
 /* Place the vignette as a quiet desktop companion to the booking heading. */
 .native .booking-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+  grid-template-columns: minmax(0, 1fr) clamp(13rem, 24vw, 20rem);
   grid-template-rows: auto auto auto;
   align-items: center;
   column-gap: clamp(1.25rem, 3vw, 2rem);
@@ -647,24 +651,36 @@
 .native .booking-harbour-vignette {
   display: block;
   grid-column: 2;
-  grid-row: 1 / 4;
+  grid-row: 1 / 3;
   align-self: center;
   justify-self: end;
-  width: min(100%, 16rem);
+  width: min(100%, 20rem);
   height: auto;
-  color: #356d79;
   pointer-events: none;
 }
-.native .booking-harbour-vignette .map-water { fill: #f5fafb; stroke: #c3d8dd; stroke-width: 1.5; }
-.native .booking-harbour-vignette .map-land { fill: #e4efeb; }
-.native .booking-harbour-vignette .map-contour { fill: none; stroke: #b7ccc8; stroke-width: 1; opacity: .8; }
-.native .booking-harbour-vignette .map-shore { fill: none; stroke: #5d8790; stroke-width: 1.5; }
-.native .booking-harbour-vignette .map-pier { fill: none; stroke: #7299a0; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.native .booking-harbour-vignette .map-wave { fill: none; stroke: #b5d0d6; stroke-width: 1.2; stroke-linecap: round; }
-.native .booking-harbour-vignette .map-boat { fill: #f5fafb; stroke: #23576a; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 899px) {
-  .native .booking-heading { display: block; }
-  .native .booking-harbour-vignette { display: none; }
+  .native .page-head--display .booking-harbour-vignette { display:none; }
+  .native .booking-heading {
+    grid-template-columns: minmax(0, 1fr) clamp(4.75rem, 17vw, 7rem);
+    column-gap: clamp(.65rem, 3vw, 1rem);
+    row-gap: .15rem;
+  }
+  .native .booking-heading > .booking-kicker,
+  .native .booking-heading > .booking-visitor { grid-column: 1 / -1; grid-row: 1; }
+  .native .booking-visitor strong { min-inline-size: 0; }
+  .native .booking-visitor { justify-content:space-between; }
+  .native .booking-heading > .page-head { grid-column: 1; grid-row: 2; }
+  .native .booking-heading > .booking-intro { grid-column: 1 / -1; grid-row: 3; }
+  .native .booking-heading h1 { font-size: clamp(2rem, 8vw, 2.6rem); }
+  .native .booking-harbour-vignette {
+    display: block;
+    grid-column: 2;
+    grid-row: 2;
+    width: 100%;
+    max-width: 7rem;
+    align-self: center;
+    margin-top: .35rem;
+  }
 }
 
 /* South Bay members switch apps in place. Keep the four targets aligned

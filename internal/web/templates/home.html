@@ -5,6 +5,6 @@
     <p class="lede">Plan a morning or afternoon on the water. This demo saves your plans without reserving a boat.</p>
     <p class="actions"><a class="button button--primary" href="/bookings">Open the sailing planner{{template "icon-arrow"}}</a></p>
   </div>
-  {{template "shapes-wide" "shapes--large"}}
+  {{if and .Site.Native (eq .Site.Pack "harbour-glass")}}{{template "south-bay-harbour"}}{{else}}{{template "shapes-wide" "shapes--large"}}{{end}}
 </div>
 {{end}}
