@@ -254,7 +254,28 @@
   --booking-wash: #e8f3f6;
   --booking-line: #b8d0d9;
   --booking-paper: #fff;
+  --booking-mark: #dcecf1;
+  --booking-edge: #9cb8c3;
+  --booking-chosen: #e2f1f4;
+  --booking-sheen: #f4fafb;
+  --booking-record: #f8fbfc;
   color: var(--booking-ink);
+}
+@media (prefers-color-scheme: dark) {
+  .native .booking-planner {
+    --booking-ink: var(--brand-ink);
+    --booking-muted: var(--brand-muted);
+    --booking-teal: var(--brand-primary);
+    --booking-teal-deep: #a5dfe5;
+    --booking-wash: #17323a;
+    --booking-line: #34474f;
+    --booking-paper: var(--brand-surface);
+    --booking-mark: #123f47;
+    --booking-edge: var(--brand-edge);
+    --booking-chosen: #17404a;
+    --booking-sheen: #1b2d34;
+    --booking-record: var(--brand-surface-2);
+  }
 }
 .native .booking-shell { max-width: 74rem; margin-inline: auto; }
 .native .booking-heading { max-width: 58rem; margin-bottom: clamp(.75rem, 1.35vw, 1.1rem); }
@@ -268,7 +289,7 @@
 }
 .native .booking-heading .page-head { margin-bottom: 0; }
 .native .booking-heading h1 { margin-bottom: .35rem; color: var(--booking-ink); }
-.native .booking-heading .hl { padding-inline: .12em; border-radius: .16em; background: #dcecf1; color: var(--booking-teal-deep); transform: none; }
+.native .booking-heading .hl { padding-inline: .12em; border-radius: .16em; background: var(--booking-mark); color: var(--booking-teal-deep); transform: none; }
 .native .booking-intro { text-wrap: pretty; max-width: 68ch; margin-top: .35rem; color: var(--booking-muted); line-height: 1.4; }
 /* The phone masthead already says South Bay Bookings. Keep the page
    title in the shell for layouts where it fits. */
@@ -290,7 +311,7 @@
 .native .booking-fields { display: grid; gap: var(--space-4); }
 .native .booking-fields .field { display: grid; gap: var(--space-2); margin: 0; }
 .native .booking-fields .field > label, .native .booking-sessions legend { margin: 0; color: var(--booking-ink); font-weight: 650; }
-.native .booking-fields :is(select, input[type="text"]) { width: 100%; max-width: none; min-height: 2.85rem; border-color: #9cb8c3; background: #fff; }
+.native .booking-fields :is(select, input[type="text"]) { width: 100%; max-width: none; min-height: 2.85rem; border-color: var(--booking-edge); background: var(--booking-paper); }
 .native .booking-fields :is(select, input[type="text"]):focus-visible { outline-color: var(--booking-teal); }
 .native .booking-sessions {
   display: grid;
@@ -309,16 +330,16 @@
   gap: .75rem;
   margin: var(--space-2) 0 0;
   padding: .65rem .8rem;
-  border: 1px solid #bfd3db;
+  border: 1px solid var(--booking-line);
   border-radius: var(--radius-m);
-  background: #fff;
+  background: var(--booking-paper);
   cursor: pointer;
   transition: border-color var(--brand-dur-fast) var(--brand-ease-std), background-color var(--brand-dur-fast) var(--brand-ease-std);
 }
 .native .booking-session:hover { border-color: var(--booking-teal); }
 .native .booking-session:has(input:checked) {
   border-color: var(--booking-teal);
-  background: linear-gradient(105deg, #e2f1f4 0%, #f2f8f9 100%);
+  background: linear-gradient(105deg, var(--booking-chosen) 0%, var(--booking-sheen) 100%);
   box-shadow: inset 4px 0 var(--booking-teal), 0 2px 8px rgb(18 70 88 / .08);
 }
 .native .booking-session:focus-within { outline: 3px solid color-mix(in srgb, var(--booking-teal) 28%, transparent); outline-offset: 2px; }
@@ -383,7 +404,7 @@
 .native .booking-history, .native .booking-history .booking-card-heading,
 .native .booking-record { scroll-margin-block: 1rem; }
 .native .booking-records { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
-.native .booking-record { min-width: 0; padding: .85rem; border: 1px solid #c8d9df; border-radius: var(--radius-m); background: #f8fbfc; }
+.native .booking-record { min-width: 0; padding: .85rem; border: 1px solid var(--booking-line); border-radius: var(--radius-m); background: var(--booking-record); }
 .native .booking-record-top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .native .booking-record-state { color: var(--booking-teal-deep); font-size: var(--text-sm); font-weight: 700; }
 .native .booking-record-state > span { color: var(--booking-teal); }
@@ -754,7 +775,7 @@
   padding: .75rem clamp(.6rem, 2cqi, 1rem);
   border-radius: var(--radius-m);
   border: 1px solid var(--booking-line);
-  background: linear-gradient(115deg, var(--booking-wash), #f4fafb);
+  background: linear-gradient(115deg, var(--booking-wash), var(--booking-sheen));
   color: var(--booking-teal-deep);
   line-height: 1.35;
   text-decoration: none;
