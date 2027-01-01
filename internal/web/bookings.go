@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/backbar-dev/circuit/ownership"
 	"github.com/backbar-dev/circuit/wordfilter"
 
+	"github.com/backbar-dev/bookings/internal/config"
 	"github.com/backbar-dev/bookings/internal/store"
 )
 
@@ -27,23 +29,36 @@ type bookingRow struct {
 	SavedReceipt bool
 }
 
+type reservationSession struct {
+	Value string
+	Label string
+}
+
+type reservationDay struct {
+	Value    string
+	Label    string
+	Sessions []reservationSession
+}
+
 type bookingsView struct {
-	DemoGeneration string
-	Bookings       []bookingRow
-	Days           []bookingDay
-	Day            string
-	Session        string
-	Purpose        string
-	Suggested      bool
-	Error          string
-	Attempt        string
-	Separate       string
-	Notice         string
-	ResultID       int64
-	Saved          string
-	Before         int64
-	Older          int64
-	SwapResult     bool
+	DemoGeneration    string
+	Bookings          []bookingRow
+	Days              []bookingDay
+	Day               string
+	Session           string
+	Purpose           string
+	Suggested         bool
+	Error             string
+	Attempt           string
+	Separate          string
+	Notice            string
+	ResultID          int64
+	Saved             string
+	Before            int64
+	Older             int64
+	SwapResult        bool
+	ReservationDinghy string
+	ReservationDays   []reservationDay
 }
 
 // SeparateDetails keeps a checked box on a plain form from authorising
@@ -63,29 +78,71 @@ func sailingDayLabel(value string) string {
 const bookingPageSize = 10
 
 func (s *Server) bookings(w http.ResponseWriter, r *http.Request) {
-	if s.store.DemoGeneration() != "" && r.URL.Query().Get("visit") == "ended" {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err == nil && s.cfg.PublicURL == config.DemoURL && s.store.DemoGeneration() != "" {
+		if code := query.Get("dinghy"); clubDinghy.MatchString(code) && r.URL.RawQuery == "dinghy="+code {
+			// The link is a suggestion only. Skip loading unrelated private
+			// plans and hand off to Register for the availability check.
+			v := bookingsView{ReservationDinghy: code, ReservationDays: upcomingReservationDays(time.Now().In(s.zone))}
+			w.Header().Set("Cache-Control", "private, no-store")
+			s.render(w, r, http.StatusOK, "bookings.html", "Choose a sailing session", v)
+			return
+		}
+	}
+	if err != nil || query.Has("dinghy") {
+		// Ignore the entire malformed hand-off, including any receipt or
+		// pagination parameter attached to it.
+		r = r.Clone(r.Context())
+		r.URL.RawQuery = ""
+		query = nil
+	}
+	if s.store.DemoGeneration() != "" && query.Get("visit") == "ended" {
 		s.visitEnded(w, r, http.StatusOK)
 		return
 	}
-	query := r.URL.Query()
 	v := bookingsView{Before: bookingCursor(query.Get("before"))}
 	if s.site.ClubVisit && s.site.Native && r.Header.Get("HX-Request") != "true" && len(query["saved"]) == 1 {
 		v.Saved = query.Get("saved")
 	}
-	// The fleet and race timetable can each suggest one editable field.
-	// Only a normal form submission saves a plan.
-	if s.site.ClubVisit && !query.Has("before") {
-		codes, examples := query["dinghy"], query["example"]
-		switch {
-		case len(codes) == 1 && len(examples) == 0 && clubDinghy.MatchString(codes[0]):
-			v.Purpose = "Sail " + codes[0]
-		case len(examples) == 1 && len(codes) == 0 && examples[0] == "regatta":
-			// The shared demo offers two rolling weekends, not race entries.
-			v.Purpose = "Regatta practice"
-		}
-		v.Suggested = v.Purpose != ""
+	if s.site.ClubVisit && r.URL.RawQuery == "example=regatta" {
+		v.Purpose = "Regatta practice"
+		v.Suggested = true
 	}
 	s.showBookings(w, r, v)
+}
+
+func upcomingReservationDays(now time.Time) []reservationDay {
+	location := now.Location()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
+	lastDay := today.AddDate(0, 0, 14)
+	var days []reservationDay
+	for day := today; day.Before(lastDay); day = day.AddDate(0, 0, 1) {
+		if day.Weekday() != time.Saturday && day.Weekday() != time.Sunday {
+			continue
+		}
+		var sessions []reservationSession
+		for _, session := range []struct {
+			value string
+			label string
+			hour  int
+		}{
+			{value: "Morning", label: "8 am to 12.30 pm", hour: 8},
+			{value: "Afternoon", label: "1 pm to 5.30 pm", hour: 13},
+		} {
+			start := time.Date(day.Year(), day.Month(), day.Day(), session.hour, 0, 0, 0, location)
+			if start.After(now) {
+				sessions = append(sessions, reservationSession{Value: session.value, Label: session.label})
+			}
+		}
+		if len(sessions) > 0 {
+			days = append(days, reservationDay{
+				Value:    day.Format(time.DateOnly),
+				Label:    sailingDayLabel(day.Format(time.DateOnly)),
+				Sessions: sessions,
+			})
+		}
+	}
+	return days
 }
 
 // South Bay's two training fleets use numbers 001–006 and 011–014.

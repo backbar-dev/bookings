@@ -189,7 +189,7 @@ func TestBookingPurposeHints(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"001", "006", "011", "014"} {
-		check(h, "dinghy=SBSC-DGY-"+id, "user", "Sail SBSC-DGY-"+id)
+		check(h, "dinghy=SBSC-DGY-"+id, "user", "")
 	}
 	const one = "dinghy=SBSC-DGY-001"
 	const race = "example=regatta"
@@ -197,7 +197,7 @@ func TestBookingPurposeHints(t *testing.T) {
 	for _, query := range []string{"", "dinghy=SBSC-DGY-007", "dinghy=SBSC-DGY-015", "dinghy=sbsc-dgy-001", "dinghy=SBSC-TRL-001", one + "&" + one, one + "&" + race, race + "&" + race, "example=other", race + "&before=10", one + "&before=10"} {
 		check(h, query, "user", "")
 	}
-	check(h, one, "user,admin", "Sail SBSC-DGY-001")
+	check(h, one, "user,admin", "")
 	check(h, race, "user,admin", "Regatta practice")
 	site.ClubVisit = false
 	plain := newServer(t, site)
