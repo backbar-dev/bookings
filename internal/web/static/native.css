@@ -354,8 +354,9 @@
   flex: 8 1 15rem;
   display: grid;
   align-content: center;
-  min-block-size: 2.85rem;
-  padding: .55rem .75rem;
+  /* Allow two lines and the optional copy choice without moving Save. */
+  min-block-size: calc(2lh + 2.75rem + 1rem);
+  padding: .5rem .7rem;
   border-radius: 0 var(--radius-s) var(--radius-s) 0;
   border-left: 3px solid var(--booking-teal);
   background: var(--booking-wash);
