@@ -16,8 +16,11 @@ day, session and purpose. The comparison ignores surrounding whitespace.
 Cancelling allows a new plan. Resending the same form returns its original
 result even if that plan has since been cancelled.
 
-Only synthetic identities and non-sensitive details belong in this journey.
-No live release or operational booking service is configured.
+In the shared demo, the time picker opens from a boat in Register. The
+link identifies the boat and can mark sessions taken when the list was
+loaded. Each time links back with the boat, local date and session.
+Register checks availability again and handles reservation and cancellation.
+The picker never saves a sailing plan. Use fictional details only.
 
 ## Who does what
 
