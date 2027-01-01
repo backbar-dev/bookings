@@ -38,6 +38,9 @@ Without tab storage, reservations appear in sailing order.
 | Member | Anyone who signs in through the gateway | Reads, adds and cancels the signed-in account's plans |
 | Administrator | Holders of the app's Administrator role | Can view the administration page without access to another account's plans |
 
+The administration page links to the sailing planner and saved plans. In the
+shared club demonstration it also links to Register's dinghy reservations.
+
 ## Decisions
 
 The owner confirmed these settings for the shared demonstration on 27 December 2026.

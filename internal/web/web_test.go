@@ -117,6 +117,24 @@ func TestAdminLinkOnlyForAdmins(t *testing.T) {
 	}
 }
 
+func TestAdminPageLinks(t *testing.T) {
+	ordinary := get(newServer(t, Site{}), "/admin", "admin@example.org", "user,admin")
+	if ordinary.Code != http.StatusOK || !strings.Contains(ordinary.Body.String(), `href="/bookings">Open the sailing planner`) {
+		t.Fatalf("ordinary admin page is missing its planner link: status %d", ordinary.Code)
+	}
+	if strings.Contains(ordinary.Body.String(), "register.demo.backbar.run/reservations") {
+		t.Fatal("ordinary admin page links to the club demo's Register reservations")
+	}
+
+	club := nativeSite
+	club.ClubVisit = true
+	shared := get(newServer(t, club), "/admin", "admin@example.org", "user,admin")
+	if shared.Code != http.StatusOK || !strings.Contains(shared.Body.String(), `href="/bookings">Open the sailing planner`) ||
+		!strings.Contains(shared.Body.String(), `href="https://register.demo.backbar.run/reservations" rel="noreferrer">My reservations in Register`) {
+		t.Fatalf("club admin page is missing its planner or Register link: status %d", shared.Code)
+	}
+}
+
 func TestClubNavigationAfterSwitchingAccounts(t *testing.T) {
 	site := nativeSite
 	site.ClubVisit = true
