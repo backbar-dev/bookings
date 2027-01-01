@@ -522,8 +522,7 @@
     bottom: calc(10px + env(safe-area-inset-bottom));
     padding: 6px;
     border-radius: 16px;
-    -webkit-backdrop-filter: blur(16px) saturate(170%);
-    backdrop-filter: blur(16px) saturate(170%);
+    background: var(--brand-surface);
     box-shadow: var(--layer-shadow);
   }
   /* Wrap whole tabs first. A label wider than the bar can still break. */
