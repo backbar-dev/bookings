@@ -10,8 +10,16 @@
       {{else}}<p class="booking-kicker">South Bay · Half-day sessions</p>{{end}}
       <div class="page-head">
         <div>
-          <h1 id="booking-page-title">{{if .Site.ClubVisit}}Plan <span class="hl">a sail</span>{{else}}Your <span class="hl">sailing plans</span>{{end}}</h1>
-          {{if .Site.ClubVisit}}
+          <h1 id="booking-page-title">{{if .Data.ReservationDinghy}}Reserve a <span class="hl">dinghy</span>{{else if .Site.ClubVisit}}Plan <span class="hl">a sail</span>{{else}}Your <span class="hl">sailing plans</span>{{end}}</h1>
+          {{if .Data.ReservationDinghy}}
+          <p class="lede"><a href="https://register.demo.backbar.run/assets/{{.Data.ReservationDinghy}}" rel="noreferrer">{{.Data.ReservationDinghy}}</a></p>
+          {{else if and .Site.ClubVisit .Data.DemoGeneration}}
+          <nav class="booking-paths" aria-label="Sailing">
+            <a href="https://register.demo.backbar.run/assets?category=dinghy&amp;status=Available" rel="noreferrer">Reserve a dinghy</a>
+            <a href="https://register.demo.backbar.run/reservations" rel="noreferrer">My reservations</a>
+            <a href="https://southbay.backbar.run/racing/regatta-2027/" rel="noreferrer">Check race times</a>
+          </nav>
+          {{else if .Site.ClubVisit}}
           <p class="lede"><a href="https://southbay.backbar.run/racing/regatta-2027/" rel="noreferrer">Check race times</a></p>
           {{else}}<p class="lede">Choose a morning or afternoon on the water.</p>{{end}}
         </div>
@@ -19,9 +27,46 @@
       {{if and .Site.Native (eq .Site.Pack "harbour-glass")}}
       {{template "south-bay-harbour"}}
       {{end}}
-      <p class="booking-intro">{{if .Site.ClubVisit}}Everyone can see what you enter. Use fictional details only. The demo resets every 12 hours.{{else}}This is a club demonstration. Please use fictional details only.{{end}}</p>
+      <p class="booking-intro">{{if .Data.ReservationDinghy}}Times are local to Melbourne. The demo resets every 12 hours.{{else if .Site.ClubVisit}}Everyone can see what you enter. Use fictional details only. The demo resets every 12 hours.{{else}}This is a club demonstration. Please use fictional details only.{{end}}</p>
     </header>
+    {{if .Data.ReservationDinghy}}
+    <section class="booking-layout reservation-journey" aria-label="Choose a sailing session">
+      <div class="booking-card reservation-picker">
+        <div class="booking-card-heading">
+          <h2>Choose a day and session</h2>
+        </div>
+        <p class="reservation-dinghy">Choose a time to check availability in Register. You’ll confirm the reservation there.</p>
+        {{if .Data.ReservationDays}}
+        <div class="reservation-days">
+          {{range .Data.ReservationDays}}
+          {{$day := .}}
+          <section class="reservation-day" aria-label="{{$day.Label}}">
+            <h3>{{$day.Label}}</h3>
+            <div class="reservation-sessions">
+              {{range $day.Sessions}}
+              <a class="reservation-option" hx-boost="false" rel="noreferrer"
+                 aria-label="Check {{.Value}} on {{$day.Label}}, {{.Label}}"
+                 href="https://register.demo.backbar.run/reservations?dinghy={{$.Data.ReservationDinghy}}&amp;day={{$day.Value}}&amp;session={{.Value}}">
+                <strong>{{.Value}}</strong><small>{{.Label}}</small>
+              </a>
+              {{end}}
+            </div>
+          </section>
+          {{end}}
+        </div>
+        {{else}}
+        <p class="reservation-empty">No sailing sessions start in the next 14 days.</p>
+        {{end}}
+        <nav class="reservation-return" aria-label="Other sailing choices">
+          <a hx-boost="false" rel="noreferrer" href="https://register.demo.backbar.run/assets/{{.Data.ReservationDinghy}}">Back to the dinghy</a>
+          <a hx-boost="false" rel="noreferrer" href="https://register.demo.backbar.run/reservations">My reservations</a>
+          <a hx-boost="false" href="/bookings">Plan a sail without a boat</a>
+        </nav>
+      </div>
+    </section>
+    {{else}}
     {{template "booking-panel" .}}
+    {{end}}
   </div>
 </section>
 {{end}}

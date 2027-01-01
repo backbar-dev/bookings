@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/backbar-dev/circuit/sqlitex"
 	"github.com/backbar-dev/circuit/testkit"
@@ -106,6 +107,109 @@ func assertDemoResponse(t *testing.T, w *httptest.ResponseRecorder, status int, 
 		if !strings.Contains(w.Body.String(), value) {
 			t.Errorf("response is missing %q", value)
 		}
+	}
+}
+
+func TestDemoDinghyHandoffOffersRegisterReservations(t *testing.T) {
+	s, _ := newDemoDataset(t, visitA)
+	location, err := time.LoadLocation("Australia/Melbourne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.app.zone = location
+
+	page := s.request(demoMember, http.MethodGet, "/bookings?dinghy=SBSC-DGY-011", nil, nil)
+	assertDemoResponse(t, page, http.StatusOK,
+		"Choose a day and session",
+		`href="https://register.demo.backbar.run/assets/SBSC-DGY-011"`,
+		`href="https://register.demo.backbar.run/reservations"`,
+		`href="/bookings"`)
+	body := page.Body.String()
+	if strings.Contains(body, `id="new-plan"`) || strings.Contains(body, `name="purpose"`) || strings.Contains(body, `value="Sail SBSC-DGY-011"`) {
+		t.Fatal("the Register handoff rendered the editable plan form")
+	}
+	if !strings.Contains(body, `hx-boost="false" rel="noreferrer"`) {
+		t.Fatal("the Register choices are not ordinary noreferrer links")
+	}
+	links := regexp.MustCompile(`href="https://register\.demo\.backbar\.run/reservations\?dinghy=SBSC-DGY-011&amp;day=([0-9]{4}-[0-9]{2}-[0-9]{2})&amp;session=(Morning|Afternoon)"`).FindAllStringSubmatch(body, -1)
+	if len(links) == 0 {
+		t.Fatal("the Register handoff has no day and session choices")
+	}
+	now := time.Now().In(location)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, location)
+	lastDay := today.AddDate(0, 0, 14)
+	seen := make(map[string]bool, len(links))
+	for _, link := range links {
+		day, err := time.ParseInLocation(time.DateOnly, link[1], location)
+		if err != nil || day.Before(today) || !day.Before(lastDay) || (day.Weekday() != time.Saturday && day.Weekday() != time.Sunday) {
+			t.Fatalf("handoff offered an invalid day %q", link[1])
+		}
+		key := link[1] + "/" + link[2]
+		if seen[key] {
+			t.Fatalf("duplicate handoff choice %q", key)
+		}
+		seen[key] = true
+	}
+}
+
+func TestDemoDinghyHandoffIgnoresUntrustedQuery(t *testing.T) {
+	s, _ := newDemoDataset(t, visitA)
+	for _, path := range []string{
+		"/bookings?dinghy=SBSC-DGY-999",
+		"/bookings?dinghy=SBSC-DGY-011&dinghy=SBSC-DGY-011",
+		"/bookings?dinghy=SBSC-DGY-011&day=2045-11-08",
+		"/bookings?dinghy=SBSC-DGY-011&saved=foreign",
+		"/bookings?dinghy=SBSC-DGY-011&notice=foreign",
+		"/bookings?dinghy=SBSC-DGY-011&",
+		"/bookings?dinghy=SBSC-DGY-011&example=regatta",
+		"/bookings?dinghy=SBSC-DGY-011&bad=%zz",
+	} {
+		page := s.request(demoMember, http.MethodGet, path, nil, nil)
+		if page.Code != http.StatusOK {
+			t.Errorf("%s answered %d, want 200", path, page.Code)
+		}
+		if !strings.Contains(page.Body.String(), `id="new-plan"`) || strings.Contains(page.Body.String(), `value="Sail SBSC-DGY-011"`) || strings.Contains(page.Body.String(), "SBSC-DGY-011") || strings.Contains(page.Body.String(), "2045-11-08") || strings.Contains(page.Body.String(), "SBSC-DGY-999") || strings.Contains(page.Body.String(), "Regatta practice") {
+			t.Errorf("%s did not render an ordinary plan page without reflecting or prefilling the dinghy", path)
+		}
+	}
+
+	example := s.request(demoMember, http.MethodGet, "/bookings?example=regatta", nil, nil)
+	assertDemoResponse(t, example, http.StatusOK, `id="new-plan"`, `value="Regatta practice"`)
+}
+
+func TestUpcomingReservationDaysUseMelbourneWindow(t *testing.T) {
+	location, err := time.LoadLocation("Australia/Melbourne")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dayAt := func(days []reservationDay, value string) (reservationDay, bool) {
+		for _, day := range days {
+			if day.Value == value {
+				return day, true
+			}
+		}
+		return reservationDay{}, false
+	}
+
+	beforeMorning := upcomingReservationDays(time.Date(2027, time.January, 16, 7, 59, 0, 0, location))
+	if len(beforeMorning) != 4 || beforeMorning[0].Value != "2027-01-16" || len(beforeMorning[0].Sessions) != 2 {
+		t.Fatalf("before morning start, reservation days = %+v", beforeMorning)
+	}
+	atMorning := upcomingReservationDays(time.Date(2027, time.January, 16, 8, 0, 0, 0, location))
+	first, ok := dayAt(atMorning, "2027-01-16")
+	if !ok || len(first.Sessions) != 1 || first.Sessions[0].Value != "Afternoon" {
+		t.Fatalf("at morning start, Saturday sessions = %+v, want afternoon only", first.Sessions)
+	}
+	atAfternoon := upcomingReservationDays(time.Date(2027, time.January, 16, 13, 0, 0, 0, location))
+	if _, ok := dayAt(atAfternoon, "2027-01-16"); ok {
+		t.Fatal("Saturday remained offered after both sessions had started")
+	}
+	sundayWindow := upcomingReservationDays(time.Date(2027, time.January, 17, 7, 0, 0, 0, location))
+	if _, ok := dayAt(sundayWindow, "2027-01-30"); !ok {
+		t.Fatal("the fourteenth calendar day was omitted")
+	}
+	if _, ok := dayAt(sundayWindow, "2027-01-31"); ok {
+		t.Fatal("a day outside the 14-calendar-day window was offered")
 	}
 }
 

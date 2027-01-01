@@ -728,3 +728,59 @@
     }
   }
 }
+
+/* Dates stay in one column when the Club mail rail narrows the page. */
+.native .reservation-journey { grid-template-columns: minmax(0, 1fr); max-width: 58rem; }
+.native .reservation-picker { container-type: inline-size; }
+.native .reservation-days { margin-block-start: var(--space-4); }
+.native .reservation-day {
+  display: grid;
+  align-items: center;
+  gap: .7rem 1rem;
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--booking-line);
+}
+.native .reservation-day h3 { margin: 0; font-size: var(--text-md, 1rem); color: var(--booking-ink); }
+.native .reservation-sessions {
+  display: grid;
+  gap: .625rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.native .reservation-option {
+  display: grid;
+  gap: .2rem;
+  align-content: center;
+  min-height: 4.4rem;
+  padding: .75rem clamp(.6rem, 2cqi, 1rem);
+  border-radius: var(--radius-m);
+  border: 1px solid var(--booking-line);
+  background: linear-gradient(115deg, var(--booking-wash), #f4fafb);
+  color: var(--booking-teal-deep);
+  line-height: 1.35;
+  text-decoration: none;
+  transition: border-color var(--brand-dur-fast) var(--brand-ease-std);
+}
+.native .reservation-option strong { font-size: 1rem; }
+.native .reservation-option small { color: var(--booking-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.native .reservation-option:is(:hover, :focus-visible) { border-color: var(--booking-teal); box-shadow: inset 3px 0 var(--booking-teal); }
+.native .reservation-option:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: .2em; }
+.native .reservation-dinghy { margin-block: 0; color: var(--booking-muted); }
+.native .reservation-return, .native .booking-paths {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem 1.25rem;
+}
+.native .reservation-return { padding-block-start: .65rem; border-block-start: 1px solid var(--booking-line); }
+.native :is(.reservation-return, .booking-paths) a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+@container (min-width: 41rem) {
+  .native .reservation-day { grid-template-columns: minmax(10rem, 1fr) minmax(22rem, 1.85fr); }
+}
+@container (max-width: 20rem) {
+  .native .reservation-sessions { grid-template-columns: minmax(0, 1fr); }
+  .native .reservation-option { grid-template-columns: 1fr auto; align-items: center; min-height: 3.25rem; font-size: .875rem; }
+  .native .reservation-option strong { font-size: .875rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .native .reservation-option { transition: none; }
+}
