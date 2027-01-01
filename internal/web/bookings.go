@@ -6,7 +6,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -32,6 +31,7 @@ type bookingRow struct {
 type reservationSession struct {
 	Value string
 	Label string
+	Taken bool
 }
 
 type reservationDay struct {
@@ -41,24 +41,26 @@ type reservationDay struct {
 }
 
 type bookingsView struct {
-	DemoGeneration    string
-	Bookings          []bookingRow
-	Days              []bookingDay
-	Day               string
-	Session           string
-	Purpose           string
-	Suggested         bool
-	Error             string
-	Attempt           string
-	Separate          string
-	Notice            string
-	ResultID          int64
-	Saved             string
-	Before            int64
-	Older             int64
-	SwapResult        bool
-	ReservationDinghy string
-	ReservationDays   []reservationDay
+	DemoGeneration        string
+	Bookings              []bookingRow
+	Days                  []bookingDay
+	Day                   string
+	Session               string
+	Purpose               string
+	Suggested             bool
+	Error                 string
+	Attempt               string
+	Separate              string
+	Notice                string
+	ResultID              int64
+	Saved                 string
+	Before                int64
+	Older                 int64
+	SwapResult            bool
+	ReservationDinghy     string
+	ReservationDinghyName string
+	ReservationDays       []reservationDay
+	ReservationAllTaken   bool
 }
 
 // SeparateDetails keeps a checked box on a plain form from authorising
@@ -80,10 +82,17 @@ const bookingPageSize = 10
 func (s *Server) bookings(w http.ResponseWriter, r *http.Request) {
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err == nil && s.cfg.PublicURL == config.DemoURL && s.store.DemoGeneration() != "" {
-		if code := query.Get("dinghy"); clubDinghy.MatchString(code) && r.URL.RawQuery == "dinghy="+code {
+		code := query.Get("dinghy")
+		first, taken, _ := strings.Cut(r.URL.RawQuery, "&taken=")
+		if clubDinghyNames[code] != "" && first == "dinghy="+code && len(query["dinghy"]) == 1 && len(query) <= 2 {
 			// The link is a suggestion only. Skip loading unrelated private
 			// plans and hand off to Register for the availability check.
-			v := bookingsView{ReservationDinghy: code, ReservationDays: upcomingReservationDays(time.Now().In(s.zone))}
+			days := upcomingReservationDays(time.Now().In(s.zone))
+			allTaken := markTakenSessions(days, taken)
+			v := bookingsView{
+				ReservationDinghy: code, ReservationDinghyName: clubDinghyNames[code],
+				ReservationDays: days, ReservationAllTaken: allTaken,
+			}
 			w.Header().Set("Cache-Control", "private, no-store")
 			s.render(w, r, http.StatusOK, "bookings.html", "Choose a sailing session", v)
 			return
@@ -146,15 +155,58 @@ func upcomingReservationDays(now time.Time) []reservationDay {
 }
 
 // South Bay's two training fleets use numbers 001–006 and 011–014.
-var clubDinghy = regexp.MustCompile(`^SBSC-DGY-0(0[1-6]|1[1-4])$`)
+var clubDinghyNames = map[string]string{
+	"SBSC-DGY-001": "Single-handed training dinghy 1",
+	"SBSC-DGY-002": "Single-handed training dinghy 2",
+	"SBSC-DGY-003": "Single-handed training dinghy 3",
+	"SBSC-DGY-004": "Single-handed training dinghy 4",
+	"SBSC-DGY-005": "Single-handed training dinghy 5",
+	"SBSC-DGY-006": "Single-handed training dinghy 6",
+	"SBSC-DGY-011": "Two-person training dinghy 1",
+	"SBSC-DGY-012": "Two-person training dinghy 2",
+	"SBSC-DGY-013": "Two-person training dinghy 3",
+	"SBSC-DGY-014": "Two-person training dinghy 4",
+}
 
 // The purpose stays editable. Only an exact fleet reference is a link.
 func (row bookingRow) DinghyCode() string {
 	code, ok := strings.CutPrefix(row.Purpose, "Sail ")
-	if ok && row.Status == "active" && clubDinghy.MatchString(code) {
+	if ok && row.Status == "active" && clubDinghyNames[code] != "" {
 		return code
 	}
 	return ""
+}
+
+func (row bookingRow) DinghyName() string { return clubDinghyNames[row.DinghyCode()] }
+
+// Register sends a subset of this picker's eight possible sessions in
+// display order. Ignore the whole hint if even one time is now outside
+// the window, unknown, repeated or out of order. Never copy it to a link.
+func markTakenSessions(days []reservationDay, value string) bool {
+	if value == "" || len(value) > 8*10-1 {
+		return false
+	}
+	left := strings.Split(value, "-")
+	var taken []*reservationSession
+	offered := 0
+	for _, day := range days {
+		prefix := strings.ReplaceAll(day.Value, "-", "")
+		for i := range day.Sessions {
+			offered++
+			session := &day.Sessions[i]
+			if len(left) > 0 && left[0] == prefix+session.Value[:1] {
+				taken = append(taken, session)
+				left = left[1:]
+			}
+		}
+	}
+	if len(left) != 0 {
+		return false
+	}
+	for _, session := range taken {
+		session.Taken = true
+	}
+	return len(taken) == offered
 }
 
 func bookingCursor(value string) int64 {

@@ -762,8 +762,15 @@
 }
 .native .reservation-option strong { font-size: 1rem; }
 .native .reservation-option small { color: var(--booking-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
-.native .reservation-option:is(:hover, :focus-visible) { border-color: var(--booking-teal); box-shadow: inset 3px 0 var(--booking-teal); }
-.native .reservation-option:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: .2em; }
+.native .reservation-taken {
+  border-style: dashed;
+  background: transparent;
+  color: var(--booking-muted);
+  transition: none;
+}
+.native .reservation-taken small { font-weight: 700; }
+.native a.reservation-option:is(:hover, :focus-visible) { border-color: var(--booking-teal); box-shadow: inset 3px 0 var(--booking-teal); }
+.native a.reservation-option:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: .2em; }
 .native .reservation-dinghy { margin-block: 0; color: var(--booking-muted); }
 .native .reservation-return, .native .booking-paths {
   display: flex;
