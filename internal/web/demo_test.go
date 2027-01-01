@@ -122,6 +122,8 @@ func TestDemoDinghyHandoffOffersRegisterReservations(t *testing.T) {
 	assertDemoResponse(t, page, http.StatusOK,
 		"Choose a day and session",
 		`href="https://register.demo.backbar.run/assets/SBSC-DGY-011"`,
+		`href="https://register.demo.backbar.run/assets?category=dinghy&amp;status=Available">Choose another dinghy</a>`,
+		`href="https://southbay.backbar.run/handbook/booking-club-boats/">Gear checklist</a>`,
 		`href="https://register.demo.backbar.run/reservations"`,
 		`href="/bookings"`)
 	body := page.Body.String()

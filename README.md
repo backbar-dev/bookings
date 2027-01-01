@@ -5,6 +5,12 @@ reserve a boat or show live availability. Plans belong to the signed-in
 account. Everyone using the same demonstration account can see and
 cancel its plans. Use fictional details only.
 
+In the shared South Bay demo, choose **Reserve a dinghy** to see the
+fleet in Register. Select **Choose a session** beside a boat. Bookings
+shows weekend sessions in the next 14 days. It marks times taken when
+you opened the list. Pick a time to check it again and confirm in Register. Use **Choose
+another dinghy** to switch boats or **My reservations** to cancel.
+
 Each reset offers the next two complete weekends in Melbourne. The dates
 stay with the shared data across restarts. The standalone example keeps
 its original weekends of 16–17 and 23–24 January 2027.

@@ -36,11 +36,10 @@
         <div class="booking-card-heading">
           <h2>Choose a day and session</h2>
         </div>
-        {{if .Data.ReservationAllTaken}}
-        <p class="reservation-dinghy">All sessions are taken. <a rel="noreferrer" href="https://register.demo.backbar.run/assets?category=dinghy&amp;status=Available">Choose another dinghy</a></p>
-        {{else if .Data.ReservationDays}}
-        <p class="reservation-dinghy">Register checks the time again before you confirm.</p>
-        {{end}}
+        <p class="reservation-dinghy">
+          {{if .Data.ReservationAllTaken}}All sessions are taken.{{else if .Data.ReservationDays}}Register checks the time again before you confirm.{{end}}
+          <a hx-boost="false" rel="noreferrer" href="https://register.demo.backbar.run/assets?category=dinghy&amp;status=Available">Choose another dinghy</a>
+        </p>
         {{if .Data.ReservationDays}}
         <div class="reservation-days">
           {{range .Data.ReservationDays}}
@@ -63,7 +62,7 @@
         <p class="reservation-empty">No sailing sessions start in the next 14 days.</p>
         {{end}}
         <nav class="reservation-return" aria-label="Other sailing choices">
-          <a hx-boost="false" rel="noreferrer" href="https://register.demo.backbar.run/assets/{{.Data.ReservationDinghy}}">Back to the dinghy</a>
+          <a hx-boost="false" rel="noreferrer" href="https://southbay.backbar.run/handbook/booking-club-boats/">Gear checklist</a>
           <a hx-boost="false" rel="noreferrer" href="https://register.demo.backbar.run/reservations">My reservations</a>
           <a hx-boost="false" href="/bookings">Save a plan only</a>
         </nav>
