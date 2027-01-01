@@ -1,4 +1,15 @@
 {{define "content"}}
-<h1>Administration</h1>
-<p class="hint">This page is open to holders of the app's {{.Data.Role}} role. The sign-in service's administrator gives the role to people on the app's page there.</p>
+<header class="page-head"><h1>Administration</h1></header>
+<section class="stack" aria-label="Administration links">
+  <section aria-labelledby="plans-title">
+    <h2 id="plans-title">Sailing plans</h2>
+    <p><a class="button button--primary" href="/bookings">Open the sailing planner{{template "icon-arrow"}}</a></p>
+  </section>
+  {{if .Site.ClubVisit}}
+  <section aria-labelledby="reservations-title">
+    <h2 id="reservations-title">Dinghy reservations</h2>
+    <p><a class="button" href="https://register.demo.backbar.run/reservations" rel="noreferrer">My reservations in Register{{template "icon-arrow"}}</a></p>
+  </section>
+  {{end}}
+</section>
 {{end}}
