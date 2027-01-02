@@ -10,6 +10,57 @@
   const main = document.querySelector("main");
   const masthead = document.querySelector(".masthead");
 
+  // Circuit always returns to the planner. Only a public boat code can
+  // reopen the picker. Leave old availability and personal plans behind.
+  const visitor = document.querySelector(".booking-visitor[data-visit]");
+  const switcher = visitor?.querySelector("a.demo-switch");
+  if (visitor?.dataset.visit && switcher) {
+    const key = "bookings.switch";
+    const {visit, account, boat} = visitor.dataset;
+    const validBoat = /^SBSC-DGY-0(?:0[1-6]|1[1-4])$/;
+    try {
+      const raw = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      if (raw && location.pathname === "/bookings" && !location.search && !location.hash) {
+        const saved = JSON.parse(raw);
+        const age = Date.now() - saved.at;
+        if (saved.visit === visit && saved.account !== account && age >= 0 && age < 300000 &&
+            typeof saved.boat === "string" && validBoat.test(saved.boat)) {
+          location.replace("/bookings?dinghy=" + encodeURIComponent(saved.boat));
+        }
+      }
+    } catch { /* The ordinary planner is always available. */ }
+    if (boat && validBoat.test(boat)) {
+      switcher.addEventListener("click", click => {
+        if (!click.isTrusted || click.defaultPrevented || click.button !== 0 ||
+            click.altKey || click.ctrlKey || click.metaKey || click.shiftKey) return;
+        const value = JSON.stringify({visit, account, boat, at: Date.now()});
+        const clear = () => {
+          try {
+            if (sessionStorage.getItem(key) === value) sessionStorage.removeItem(key);
+          } catch { /* Storage is optional. */ }
+        };
+        const save = () => {
+          try { sessionStorage.setItem(key, value); } catch { /* Optional. */ }
+        };
+        if (!window.navigation) {
+          save();
+          window.addEventListener("click", clear, { capture: true, once: true });
+          setTimeout(() => { if (click.defaultPrevented) clear(); }, 0);
+          return;
+        }
+        window.navigation.addEventListener("navigate", event => {
+          if (click.defaultPrevented || event.destination.url !== switcher.href ||
+              (event.sourceElement && event.sourceElement !== switcher) ||
+              event.defaultPrevented || event.signal.aborted) return;
+          save();
+          event.signal.addEventListener("abort", clear, { once: true });
+          window.navigation.addEventListener("navigate", clear, { once: true });
+        }, { once: true });
+      });
+    }
+  }
+
   // The notice, announced politely to screen readers.
   let toast = null;
   let toastTimer = 0;

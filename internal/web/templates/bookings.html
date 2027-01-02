@@ -3,7 +3,7 @@
   <div class="booking-shell">
     <header class="booking-heading">
       {{if .SwitchLink}}
-      <p class="booking-visitor">
+      <p class="booking-visitor"{{if .Data.DemoGeneration}} data-visit="{{.Data.DemoGeneration}}" data-account="{{if .Identity.HasRole .Site.AdminRole}}Administrator{{else}}Member{{end}}"{{with .Data.ReservationDinghy}} data-boat="{{.}}"{{end}}{{end}}>
         <strong>{{if .Identity.HasRole .Site.AdminRole}}Administrator{{else}}Member{{end}}</strong>
         {{.SwitchLink}}
       </p>
@@ -37,7 +37,7 @@
           <h2>Choose a day and session</h2>
         </div>
         <p class="reservation-dinghy">
-          {{if .Data.ReservationDays}}<span id="session-guidance">{{if .Data.ReservationAllTaken}}All sessions are taken.{{else}}Register checks the time again before you confirm.{{end}}</span>{{end}}
+          {{if .Data.ReservationDays}}<span id="session-guidance" role="status">{{if .Data.ReservationAllTaken}}All sessions are taken.{{else}}Register checks the time again before you confirm.{{end}}</span>{{end}}
           <a hx-boost="false" rel="noreferrer" href="https://register.demo.backbar.run/assets?category=dinghy&amp;status=Available">Choose another dinghy</a>
         </p>
         {{if .Data.ReservationDays}}

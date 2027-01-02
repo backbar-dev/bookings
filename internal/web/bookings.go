@@ -90,6 +90,7 @@ func (s *Server) bookings(w http.ResponseWriter, r *http.Request) {
 			days := upcomingReservationDays(time.Now().In(s.zone))
 			allTaken := markTakenSessions(days, taken)
 			v := bookingsView{
+				DemoGeneration:    s.store.DemoGeneration(),
 				ReservationDinghy: code, ReservationDinghyName: clubDinghyNames[code],
 				ReservationDays: days, ReservationAllTaken: allTaken,
 			}
