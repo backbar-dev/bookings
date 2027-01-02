@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/backbar-dev/circuit/frame"
 	"github.com/backbar-dev/circuit/sqlitex"
 	"github.com/backbar-dev/circuit/testkit"
 	"github.com/backbar-dev/circuit/wordfilter"
@@ -117,10 +118,21 @@ func TestDemoDinghyHandoffOffersRegisterReservations(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.app.zone = location
+	t.Setenv(frame.EnvAncestor, "")
+	t.Setenv(frame.EnvBuiltURL, "")
+	t.Setenv(frame.EnvSwitchAdminRole, "")
+	t.Setenv(frame.EnvSwitchURL, "https://demo.example.com/demo/switch?rd=https%3A%2F%2Fbookings.demo.backbar.run%2Fbookings")
+	s.app.demoSwitch, err = frame.FromEnv(demoOrigin, "bookings")
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	page := s.request(demoMember, http.MethodGet, "/bookings?dinghy=SBSC-DGY-011", nil, nil)
 	assertDemoResponse(t, page, http.StatusOK,
 		"Choose a day and session",
+		`data-visit="`+visitA+`" data-account="Member" data-boat="SBSC-DGY-011"`,
+		`&amp;rd=https%3A%2F%2Fbookings.demo.backbar.run%2Fbookings">`,
+		`id="session-guidance" role="status"`,
 		`href="https://register.demo.backbar.run/assets/SBSC-DGY-011"`,
 		`href="https://register.demo.backbar.run/assets?category=dinghy&amp;status=Available">Choose another dinghy</a>`,
 		`href="https://southbay.backbar.run/handbook/booking-club-boats/">Gear checklist</a>`,

@@ -183,18 +183,23 @@ document.addEventListener("alpine:init", () => {
 // The link snapshot works without scripts. A successful Club mail read
 // replaces it in either direction, including on a return through history.
 // The same review link stays in place. Register checks every choice again.
-document.addEventListener("club:sessions", ({detail}) => {
+function showSailingTimes(taken) {
   const guidance = document.getElementById("session-guidance");
   if (!guidance) return;
-  const taken = new Set(detail);
   let allTaken = true;
   for (const option of document.querySelectorAll(".reservation-sessions a")) {
-    const held = taken.has(option.href);
+    const held = taken ? taken.has(option.href) : option.classList.contains("reservation-taken");
     if (!held) allTaken = false;
-    if (option.classList.contains("reservation-taken") === held) continue;
+    const label = held ? (taken ? "Taken · Recheck" : "Was taken") : option.dataset.hours;
+    const small = option.querySelector("small");
+    if (small.textContent === label) continue;
     option.classList.toggle("reservation-taken", held);
-    option.querySelector("small").textContent = held ? "Taken · Recheck" : option.dataset.hours;
-    option.setAttribute("aria-label", (held ? "Taken · Recheck " : "Check ") + option.dataset.when);
+    small.textContent = label;
+    option.setAttribute("aria-label", (held ? label + " " : "Check ") + option.dataset.when);
   }
-  guidance.textContent = allTaken ? "All sessions are taken." : "Register checks the time again before you confirm.";
-});
+  const message = !taken ? "Times may be out of date. Pick a time to check." :
+    allTaken ? "All sessions are taken." : "Register checks the time again before you confirm.";
+  if (guidance.textContent !== message) guidance.textContent = message;
+}
+document.addEventListener("club:sessions", ({detail}) => showSailingTimes(new Set(detail)));
+document.addEventListener("club:sessions-unavailable", () => showSailingTimes(null));

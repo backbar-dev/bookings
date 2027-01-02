@@ -20,16 +20,19 @@ In the shared demo, the time picker opens from a boat in Register. The
 link identifies the boat and can mark sessions taken when the list was
 loaded. A signed-in visit refreshes those marks from Register’s public
 calendar in Club mail, including when returning through browser history.
-A failed read leaves the original choices available for a recheck.
+If the calendar is unavailable, the picker marks earlier results as
+out of date and still lets the visitor check each time in Register.
+When the visitor switches roles, the picker can reopen the selected
+dinghy for up to five minutes in the same visit. It checks times again
+and leaves the previous account’s plans behind.
 Each time links back with the boat, local date and session.
 Register checks availability again and handles reservation and cancellation.
 The picker never saves a sailing plan. Use fictional details only.
 
-On a phone the envelope counts upcoming club reservations. The inbox
-puts the selected session or the newest one seen in this tab above the
-examples. The tab can remember the current public boat, day and session
-keys for ordering only. It stores no names, messages or cancellation keys.
-Without tab storage, reservations appear in sailing order.
+On a phone the envelope counts upcoming club reservations. Club mail
+leads with the selected receipt, or the newest active reservation across
+all three apps. Register supplies the order. The date on each notice is
+the sailing time. The reader keeps no reservation order in tab storage.
 
 ## Who does what
 
